@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User financial vault profile, multi-currency monthly budgets, custom ordering, and customization preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "userCountryCode": { "type": "string", "description": "ISO country code (e.g. BD, KW)" },
+        "mainCurrencyCode": { "type": "string", "description": "Primary 3-letter currency code (e.g. BDT)" },
+        "secondaryCurrencyCode": { "type": "string", "description": "Optional secondary 3-letter currency code or empty string" },
+        "monthlyBudget": { "type": "number", "description": "Monthly budget limit in main currency" },
+        "monthlyBudgetsByCurrency": { "type": "object", "description": "Map of 3-letter currency codes (e.g. BDT, KWD, USD) to monthly budget targets" },
+        "accountOrder": { "type": "array", "description": "Ordered list of local account/card IDs matching Settings/Cards arrangement" },
+        "categoryOrderExpense": { "type": "array", "description": "Ordered list of expense category IDs matching Settings serial order" },
+        "categoryOrderIncome": { "type": "array", "description": "Ordered list of income category IDs matching Settings serial order" },
+        "categoryOrderTransfer": { "type": "array", "description": "Ordered list of transfer category IDs matching Settings serial order" },
+        "categorySortMode": { "type": "string", "enum": ["DEFAULT", "CUSTOM", "MOST_USED"], "description": "Active Settings category sort mode" },
+        "deletedCategoryIds": { "type": "array", "description": "Deleted built-in category IDs" },
+        "homeSectionOrder": { "type": "array", "description": "Ordered list of Home dashboard section IDs" },
+        "hiddenHomeSections": { "type": "array", "description": "Hidden Home dashboard section IDs" },
+        "homeLayoutStyle": { "type": "string", "enum": ["BALANCE_CARD", "WALLET_STACK"], "description": "Home dashboard layout style" },
+        "languageCode": { "type": "string", "description": "Preferred app language code (en, bn)" },
+        "themeMode": { "type": "string", "enum": ["AUTO", "LIGHT", "DARK"], "description": "Preferred theme mode" },
+        "colourTheme": { "type": "string", "description": "Preferred colour palette enum name" },
+        "customThemeColorArgb": { "type": "integer", "description": "Custom accent theme color ARGB value" },
+        "customAvatarId": { "type": "string", "description": "Synced preset or remote custom avatar identifier" },
+        "hideBalances": { "type": "boolean", "description": "Whether privacy balance masking is enabled" },
+        "enableSubcategories": { "type": "boolean", "description": "Whether sub-categories are enabled" },
+        "autoOpenKeypad": { "type": "boolean", "description": "Whether keypad opens automatically on transaction entry" },
+        "defaultAccountId": { "type": "integer", "description": "Preferred default local account ID" },
+        "startOfWeek": { "type": "string", "description": "Start of week enum name" },
+        "hapticFeedbackEnabled": { "type": "boolean", "description": "Whether haptic feedback is enabled" },
+        "notifBudgetAlerts": { "type": "boolean", "description": "Budget threshold notifications toggle" },
+        "notifCreditAlerts": { "type": "boolean", "description": "Credit card alerts toggle" },
+        "notifLoanReminders": { "type": "boolean", "description": "Debt/due repayment reminder toggle" },
+        "notifDailyReminderEnabled": { "type": "boolean", "description": "Daily reminder toggle" },
+        "notifDailyReminderHour": { "type": "integer", "description": "Daily reminder hour (0-23)" },
+        "notifDailyReminderMinute": { "type": "integer", "description": "Daily reminder minute (0-59)" },
+        "voiceAlertEnabled": { "type": "boolean", "description": "Voice alert schedule toggle" },
+        "voiceAlertHonorific": { "type": "string", "description": "Voice alert honorific code" },
+        "notifLoanDayBeforeEnabled": { "type": "boolean", "description": "1-day advance debt/due reminder toggle" },
+        "notifLoanReminderHour": { "type": "integer", "description": "Debt/due reminder hour (0-23)" },
+        "notifLoanReminderMinute": { "type": "integer", "description": "Debt/due reminder minute (0-59)" },
+        "notifHighSpendAlertEnabled": { "type": "boolean", "description": "High spend alert toggle" },
+        "notifDailySpendLimit": { "type": "number", "description": "Optional daily spend alert limit" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["userId", "displayName", "userCountryCode", "mainCurrencyCode", "secondaryCurrencyCode", "monthlyBudget", "createdAt", "updatedAt"]
+    },
+    "ManagedCategoryRecord": {
+      "title": "ManagedCategoryRecord",
+      "description": "Custom or edited category with sub-categories and explicit Settings serial sortOrder",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "categoryId": { "type": "string", "description": "Stable category ID (built-in or custom)" },
+        "type": { "type": "string", "enum": ["EXPENSE", "INCOME", "TRANSFER"], "description": "TransactionType enum name" },
+        "en": { "type": "string", "description": "English category label" },
+        "bn": { "type": "string", "description": "Bangla category label" },
+        "colorArgb": { "type": "integer", "description": "Category accent color ARGB value" },
+        "iconKey": { "type": "string", "description": "Category icon key" },
+        "builtIn": { "type": "boolean", "description": "Whether this overrides a built-in category" },
+        "active": { "type": "boolean", "description": "Whether this category is active" },
+        "legacyCategory": { "type": "string", "description": "Optional ExpenseCategory legacy mapping name" },
+        "sortOrder": { "type": "integer", "description": "Explicit Settings serial order index" },
+        "subcategories": { "type": "array", "description": "Bounded list of subcategory objects {key, en, bn}" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["userId", "categoryId", "type", "en", "bn", "colorArgb", "iconKey", "builtIn", "active", "sortOrder", "subcategories", "createdAt", "updatedAt"]
+    },
+    "AccountRecord": {
+      "title": "AccountRecord",
+      "description": "User wallet, bank account, MFS wallet, or credit card in the central data store",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "localId": { "type": "integer", "description": "Local Room primary key ID" },
+        "name": { "type": "string", "description": "Card or account display name" },
+        "type": { "type": "string", "description": "Account type enum (CASH, MFS, DEBIT_BANK, CREDIT_CARD, PREPAID_CARD, DIGITAL_WALLET, INVESTMENT, BUSINESS)" },
+        "balance": { "type": "number", "description": "Current balance or credit card used amount" },
+        "creditLimit": { "type": "number", "description": "Credit limit for credit cards, 0 otherwise" },
+        "bankOrProvider": { "type": "string", "description": "Bank or MFS provider name" },
+        "accountSubtype": { "type": "string", "description": "Optional account subtype" },
+        "cardNetwork": { "type": "string", "description": "Optional card network (Visa, Mastercard, etc.)" },
+        "accountNumberLast4": { "type": "string", "description": "Optional last 4 digits" },
+        "colorArgb": { "type": "integer", "description": "Card accent color ARGB long" },
+        "cardPattern": { "type": "string", "description": "Card visual pattern theme ID" },
+        "currencyCode": { "type": "string", "description": "3-letter currency code" },
+        "multiCurrency": { "type": "boolean", "description": "Whether dual-currency card mode is enabled" },
+        "secondaryCurrencyCode": { "type": "string", "description": "Optional secondary 3-letter currency code for dual-currency cards" },
+        "secondaryBalance": { "type": "number", "description": "Secondary currency balance on dual-currency cards" },
+        "secondaryCreditLimit": { "type": "number", "description": "Secondary currency credit limit on dual-currency cards" },
+        "sortOrder": { "type": "integer", "description": "Optional explicit display order index" },
+        "localCreatedAtMillis": { "type": "integer", "description": "Local creation epoch millis" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["userId", "localId", "name", "type", "balance", "creditLimit", "bankOrProvider", "accountSubtype", "cardNetwork", "accountNumberLast4", "colorArgb", "currencyCode", "localCreatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "TransactionRecord": {
+      "title": "TransactionRecord",
+      "description": "Income, expense, or transfer entry stored in the central ledger",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "localId": { "type": "integer", "description": "Local Room primary key ID" },
+        "title": { "type": "string", "description": "Transaction title or merchant name" },
+        "amount": { "type": "number", "description": "Positive transaction amount" },
+        "type": { "type": "string", "description": "Transaction type enum (EXPENSE, INCOME, TRANSFER)" },
+        "category": { "type": "string", "description": "ExpenseCategory enum name" },
+        "subcategory": { "type": "string", "description": "Optional subcategory label" },
+        "accountLocalId": { "type": "integer", "description": "Source account local Room ID" },
+        "toAccountLocalId": { "type": "integer", "description": "Optional destination account local Room ID for transfers" },
+        "note": { "type": "string", "description": "Optional transaction note" },
+        "currencyCode": { "type": "string", "description": "3-letter currency code" },
+        "timestampMillis": { "type": "integer", "description": "Transaction timestamp epoch millis" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["userId", "localId", "title", "amount", "type", "category", "subcategory", "accountLocalId", "note", "currencyCode", "timestampMillis", "createdAt", "updatedAt"]
+    },
+    "SavingsGoalRecord": {
+      "title": "SavingsGoalRecord",
+      "description": "User savings goal target and progress with native currency",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "localId": { "type": "integer", "description": "Local Room primary key ID" },
+        "name": { "type": "string", "description": "Goal name" },
+        "targetAmount": { "type": "number", "description": "Target amount" },
+        "savedAmount": { "type": "number", "description": "Amount saved so far" },
+        "dueDateMillis": { "type": "integer", "description": "Optional target due date epoch millis" },
+        "colorArgb": { "type": "integer", "description": "Goal accent color ARGB long" },
+        "currencyCode": { "type": "string", "description": "3-letter currency code for this savings goal" },
+        "localCreatedAtMillis": { "type": "integer", "description": "Local creation epoch millis" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["userId", "localId", "name", "targetAmount", "savedAmount", "colorArgb", "localCreatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "LoanRecord": {
+      "title": "LoanRecord",
+      "description": "Personal loan or debt record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "localId": { "type": "integer", "description": "Local Room primary key ID" },
+        "personName": { "type": "string", "description": "Counterparty person name" },
+        "loanType": { "type": "string", "description": "LoanType enum (I_OWE, OWED_TO_ME)" },
+        "totalAmount": { "type": "number", "description": "Total principal loan amount" },
+        "paidAmount": { "type": "number", "description": "Amount settled so far" },
+        "note": { "type": "string", "description": "Optional note" },
+        "dueDateMillis": { "type": "integer", "description": "Optional due date epoch millis" },
+        "currencyCode": { "type": "string", "description": "3-letter currency code" },
+        "localCreatedAtMillis": { "type": "integer", "description": "Local creation epoch millis" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["userId", "localId", "personName", "loanType", "totalAmount", "paidAmount", "note", "currencyCode", "localCreatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "CategoryBudgetRecord": {
+      "title": "CategoryBudgetRecord",
+      "description": "Monthly budget limit per built-in or custom expense category and currency",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner" },
+        "categoryName": { "type": "string", "description": "Category/currency budget key (e.g. FOOD_DINING::BDT or custom_id::KWD)" },
+        "limitAmount": { "type": "number", "description": "Non-negative monthly category budget limit" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["userId", "categoryName", "limitAmount", "createdAt", "updatedAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile, multi-currency budgets, custom ordering, and preferences"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ManagedCategoryRecord" },
+      "description": "Owner-isolated custom categories, edited built-ins, sub-categories, and Settings sort order"
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/AccountRecord" },
+      "description": "Owner-isolated financial accounts and cards"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TransactionRecord" },
+      "description": "Owner-isolated financial transactions including voice, receipt, and manual entries"
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoalRecord" },
+      "description": "Owner-isolated savings goals"
+    },
+    "/users/{userId}/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/LoanRecord" },
+      "description": "Owner-isolated loans and debts"
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/CategoryBudgetRecord" },
+      "description": "Owner-isolated category monthly budgets"
+    }
+  }
+}

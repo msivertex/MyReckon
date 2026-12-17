@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+
+    <!-- Authentic Islamic Wallet emerald-gold 8-point Rub el Hizb geometric star emblem with white border -->
+    <path
+        android:fillColor="#260F172A"
+        android:pathData="M16,1.2 A14.8,14.8 0 1,0 16,30.8 A14.8,14.8 0 1,0 16,1.2 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16,1.8 A14.2,14.2 0 1,0 16,30.2 A14.2,14.2 0 1,0 16,1.8 Z" />
+    <path
+        android:fillColor="#166534"
+        android:pathData="M16,3.4 A12.6,12.6 0 1,0 16,28.6 A12.6,12.6 0 1,0 16,3.4 Z" />
+
+    <!-- Crisp 8-point Islamic geometric star (two rotated squares) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="miter"
+        android:pathData="M10.2,10.2 L21.8,10.2 L21.8,21.8 L10.2,21.8 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="miter"
+        android:pathData="M16.0,7.8 L24.2,16.0 L16.0,24.2 L7.8,16.0 Z" />
+    <!-- Warm golden center diamond -->
+    <path
+        android:fillColor="#FACC15"
+        android:pathData="M16.0,12.6 L19.4,16.0 L16.0,19.4 L12.6,16.0 Z" />
+</vector>

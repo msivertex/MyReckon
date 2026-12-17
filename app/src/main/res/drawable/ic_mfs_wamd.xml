@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+
+    <!-- Authentic Kuwait WAMD instant transfer emblem: indigo disc + crisp white rim + lightning bolt -->
+    <path
+        android:fillColor="#260F172A"
+        android:pathData="M16,1.2 A14.8,14.8 0 1,0 16,30.8 A14.8,14.8 0 1,0 16,1.2 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16,1.8 A14.2,14.2 0 1,0 16,30.2 A14.2,14.2 0 1,0 16,1.8 Z" />
+    <path
+        android:fillColor="#4F46E5"
+        android:pathData="M16,3.4 A12.6,12.6 0 1,0 16,28.6 A12.6,12.6 0 1,0 16,3.4 Z" />
+
+    <!-- Instant-transfer bold white lightning bolt -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17.8,7.0 L9.8,17.2 L15.4,17.2 L13.8,25.0 L22.4,14.4 L16.6,14.4 Z" />
+</vector>

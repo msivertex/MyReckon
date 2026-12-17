@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+
+    <!-- Authentic uCash (UCB) crimson-red & blue geometric 'u' + cash coin emblem with crisp white border -->
+    <path
+        android:fillColor="#260F172A"
+        android:pathData="M16,1.2 A14.8,14.8 0 1,0 16,30.8 A14.8,14.8 0 1,0 16,1.2 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16,1.8 A14.2,14.2 0 1,0 16,30.2 A14.2,14.2 0 1,0 16,1.8 Z" />
+    <!-- Rich crimson red uCash disc -->
+    <path
+        android:fillColor="#C8102E"
+        android:pathData="M16,3.4 A12.6,12.6 0 1,0 16,28.6 A12.6,12.6 0 1,0 16,3.4 Z" />
+    <!-- Lower-right deep UCB navy accent arc -->
+    <path
+        android:fillColor="#1D4ED8"
+        android:pathData="M26.6,9.8 A12.6,12.6 0 0,1 13.8,28.4 C19.4,24.6 24.0,18.0 26.6,9.8 Z" />
+
+    <!-- Bold crisp white stylized 'u' monogram with cash swoosh -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10.4,10.6 L10.4,17.4 C10.4,20.4 12.6,22.2 15.6,22.2 C18.6,22.2 20.6,20.2 20.6,17.2 L20.6,10.6 L20.6,22.4" />
+    <!-- Golden coin accent dot -->
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M23.4,19.4 A1.8,1.8 0 1,0 23.4,23.0 A1.8,1.8 0 1,0 23.4,19.4 Z" />
+</vector>

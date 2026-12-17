@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+
+    <!-- Authentic CellFin geometric lattice dome/leaf mark in deep blue and green with central droplet/core motif -->
+
+    <!-- Left dome/leaf wing in deep royal blue (#0F3D91) -->
+    <path
+        android:fillColor="#0F3D91"
+        android:pathData="M18.0,2.8 C10.4,7.4 5.2,14.8 5.2,22.4 C5.2,28.0 10.6,32.6 18.0,33.2 Z" />
+
+    <!-- Right dome/leaf wing in vibrant emerald green (#059669) -->
+    <path
+        android:fillColor="#059669"
+        android:pathData="M18.0,2.8 C25.6,7.4 30.8,14.8 30.8,22.4 C30.8,28.0 25.4,32.6 18.0,33.2 Z" />
+
+    <!-- Upper-left bright sapphire facet + lower-right deep emerald facet -->
+    <path
+        android:fillColor="#1D4ED8"
+        android:pathData="M18.0,2.8 C12.4,6.4 8.2,11.8 6.4,17.4 L18.0,13.6 Z" />
+    <path
+        android:fillColor="#047857"
+        android:pathData="M18.0,22.0 L30.4,24.0 C29.0,28.8 24.4,32.4 18.0,33.2 Z" />
+
+    <!-- Crisp white geometric lattice lines clipped cleanly inside the dome/leaf silhouette -->
+    <group>
+        <clip-path
+            android:pathData="M18.0,2.8 C10.4,7.4 5.2,14.8 5.2,22.4 C5.2,28.0 10.6,32.6 18.0,33.2 C25.4,32.6 30.8,28.0 30.8,22.4 C30.8,14.8 25.6,7.4 18.0,2.8 Z" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#CCFFFFFF"
+            android:strokeWidth="1.25"
+            android:pathData="M11.6,8.4 L28.4,25.2 M24.4,8.4 L7.6,25.2 M7.2,15.6 L24.6,31.2 M28.8,15.6 L11.4,31.2" />
+    </group>
+
+    <!-- Central white-outlined droplet/core motif nestled inside the dome -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.0,10.6 C14.6,14.8 12.6,18.2 12.6,21.4 C12.6,24.6 15.0,27.0 18.0,27.0 C21.0,27.0 23.4,24.6 23.4,21.4 C23.4,18.2 21.4,14.8 18.0,10.6 Z" />
+
+    <!-- Inner dual-tone teal-blue droplet core -->
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M18.0,13.8 C15.8,16.6 14.6,19.0 14.6,21.2 C14.6,23.2 16.1,24.8 18.0,24.8 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M18.0,13.8 C20.2,16.6 21.4,19.0 21.4,21.2 C21.4,23.2 19.9,24.8 18.0,24.8 Z" />
+</vector>

@@ -1,0 +1,375 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidIntList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is int);
+    }
+
+    function isValidSubcategoryList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is map);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'displayName', 'userCountryCode', 'mainCurrencyCode',
+          'secondaryCurrencyCode', 'monthlyBudget', 'monthlyBudgetsByCurrency',
+          'accountOrder', 'categoryOrderExpense', 'categoryOrderIncome',
+          'categoryOrderTransfer', 'categorySortMode', 'deletedCategoryIds',
+          'homeSectionOrder', 'hiddenHomeSections', 'homeLayoutStyle',
+          'languageCode', 'themeMode', 'colourTheme', 'customThemeColorArgb',
+          'customAvatarId', 'hideBalances',
+          'enableSubcategories',
+          'autoOpenKeypad', 'defaultAccountId', 'startOfWeek',
+          'hapticFeedbackEnabled', 'notifBudgetAlerts', 'notifCreditAlerts',
+          'notifLoanReminders', 'notifDailyReminderEnabled',
+          'notifDailyReminderHour', 'notifDailyReminderMinute',
+          'voiceAlertEnabled', 'voiceAlertHonorific',
+          'notifLoanDayBeforeEnabled', 'notifLoanReminderHour',
+          'notifLoanReminderMinute', 'notifHighSpendAlertEnabled',
+          'notifDailySpendLimit', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'displayName', 'userCountryCode', 'mainCurrencyCode',
+          'secondaryCurrencyCode', 'monthlyBudget', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && isValidString(data.displayName, 0, 120)
+        && isValidString(data.userCountryCode, 2, 8)
+        && isValidString(data.mainCurrencyCode, 3, 8)
+        && isValidString(data.secondaryCurrencyCode, 0, 8)
+        && data.monthlyBudget is number && data.monthlyBudget >= 0
+        && (!('monthlyBudgetsByCurrency' in data) || (data.monthlyBudgetsByCurrency is map && data.monthlyBudgetsByCurrency.size() <= 24))
+        && (!('accountOrder' in data) || isValidIntList(data.accountOrder, 100))
+        && (!('categoryOrderExpense' in data) || isValidStringList(data.categoryOrderExpense, 100))
+        && (!('categoryOrderIncome' in data) || isValidStringList(data.categoryOrderIncome, 100))
+        && (!('categoryOrderTransfer' in data) || isValidStringList(data.categoryOrderTransfer, 100))
+        && (!('categorySortMode' in data) || data.categorySortMode in ['DEFAULT', 'CUSTOM', 'MOST_USED'])
+        && (!('deletedCategoryIds' in data) || isValidStringList(data.deletedCategoryIds, 100))
+        && (!('homeSectionOrder' in data) || isValidStringList(data.homeSectionOrder, 20))
+        && (!('hiddenHomeSections' in data) || isValidStringList(data.hiddenHomeSections, 20))
+        && (!('homeLayoutStyle' in data) || data.homeLayoutStyle in ['BALANCE_CARD', 'WALLET_STACK'])
+        && (!('languageCode' in data) || isValidString(data.languageCode, 2, 8))
+        && (!('themeMode' in data) || data.themeMode in ['AUTO', 'LIGHT', 'DARK'])
+        && (!('colourTheme' in data) || isValidString(data.colourTheme, 1, 40))
+        && (!('customThemeColorArgb' in data) || data.customThemeColorArgb is int)
+        && (!('customAvatarId' in data) || isValidString(data.customAvatarId, 0, 240))
+        && (!('hideBalances' in data) || data.hideBalances is bool)
+        && (!('enableSubcategories' in data) || data.enableSubcategories is bool)
+        && (!('autoOpenKeypad' in data) || data.autoOpenKeypad is bool)
+        && (!('defaultAccountId' in data) || (data.defaultAccountId is int && data.defaultAccountId >= 0))
+        && (!('startOfWeek' in data) || isValidString(data.startOfWeek, 1, 20))
+        && (!('hapticFeedbackEnabled' in data) || data.hapticFeedbackEnabled is bool)
+        && (!('notifBudgetAlerts' in data) || data.notifBudgetAlerts is bool)
+        && (!('notifCreditAlerts' in data) || data.notifCreditAlerts is bool)
+        && (!('notifLoanReminders' in data) || data.notifLoanReminders is bool)
+        && (!('notifDailyReminderEnabled' in data) || data.notifDailyReminderEnabled is bool)
+        && (!('notifDailyReminderHour' in data) || (data.notifDailyReminderHour is int && data.notifDailyReminderHour >= 0 && data.notifDailyReminderHour <= 23))
+        && (!('notifDailyReminderMinute' in data) || (data.notifDailyReminderMinute is int && data.notifDailyReminderMinute >= 0 && data.notifDailyReminderMinute <= 59))
+        && (!('voiceAlertEnabled' in data) || data.voiceAlertEnabled is bool)
+        && (!('voiceAlertHonorific' in data) || isValidString(data.voiceAlertHonorific, 1, 20))
+        && (!('notifLoanDayBeforeEnabled' in data) || data.notifLoanDayBeforeEnabled is bool)
+        && (!('notifLoanReminderHour' in data) || (data.notifLoanReminderHour is int && data.notifLoanReminderHour >= 0 && data.notifLoanReminderHour <= 23))
+        && (!('notifLoanReminderMinute' in data) || (data.notifLoanReminderMinute is int && data.notifLoanReminderMinute >= 0 && data.notifLoanReminderMinute <= 59))
+        && (!('notifHighSpendAlertEnabled' in data) || data.notifHighSpendAlertEnabled is bool)
+        && (!('notifDailySpendLimit' in data) || (data.notifDailySpendLimit is number && data.notifDailySpendLimit >= 0))
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidManagedCategory(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'categoryId', 'type', 'en', 'bn', 'colorArgb', 'iconKey',
+          'builtIn', 'active', 'legacyCategory', 'sortOrder', 'subcategories',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'categoryId', 'type', 'en', 'bn', 'colorArgb', 'iconKey',
+          'builtIn', 'active', 'sortOrder', 'subcategories',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && isValidString(data.categoryId, 1, 80)
+        && data.type in ['EXPENSE', 'INCOME', 'TRANSFER']
+        && isValidString(data.en, 0, 120)
+        && isValidString(data.bn, 0, 120)
+        && data.colorArgb is int
+        && isValidString(data.iconKey, 1, 40)
+        && data.builtIn is bool
+        && data.active is bool
+        && (!('legacyCategory' in data) || isValidString(data.legacyCategory, 0, 60))
+        && data.sortOrder is int && data.sortOrder >= 0
+        && isValidSubcategoryList(data.subcategories, 50)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAccount(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'localId', 'name', 'type', 'balance', 'creditLimit',
+          'bankOrProvider', 'accountSubtype', 'cardNetwork', 'accountNumberLast4',
+          'colorArgb', 'cardPattern', 'currencyCode', 'multiCurrency',
+          'secondaryCurrencyCode', 'secondaryBalance', 'secondaryCreditLimit',
+          'sortOrder', 'localCreatedAtMillis',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'localId', 'name', 'type', 'balance', 'creditLimit',
+          'bankOrProvider', 'accountSubtype', 'cardNetwork', 'accountNumberLast4',
+          'colorArgb', 'currencyCode', 'localCreatedAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.localId is int && data.localId >= 1
+        && isValidString(data.name, 1, 120)
+        && data.type in ['CASH', 'MFS', 'DEBIT_BANK', 'CREDIT_CARD', 'PREPAID_CARD', 'DIGITAL_WALLET', 'INVESTMENT', 'BUSINESS']
+        && data.balance is number
+        && data.creditLimit is number && data.creditLimit >= 0
+        && isValidString(data.bankOrProvider, 0, 120)
+        && isValidString(data.accountSubtype, 0, 80)
+        && isValidString(data.cardNetwork, 0, 60)
+        && isValidString(data.accountNumberLast4, 0, 8)
+        && data.colorArgb is int
+        && (!('cardPattern' in data) || isValidString(data.cardPattern, 0, 60))
+        && isValidString(data.currencyCode, 3, 8)
+        && (!('multiCurrency' in data) || data.multiCurrency is bool)
+        && (!('secondaryCurrencyCode' in data) || isValidString(data.secondaryCurrencyCode, 0, 8))
+        && (!('secondaryBalance' in data) || data.secondaryBalance is number)
+        && (!('secondaryCreditLimit' in data) || (data.secondaryCreditLimit is number && data.secondaryCreditLimit >= 0))
+        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0))
+        && data.localCreatedAtMillis is int && data.localCreatedAtMillis >= 0
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'localId', 'title', 'amount', 'type', 'category',
+          'subcategory', 'accountLocalId', 'toAccountLocalId', 'note',
+          'currencyCode', 'timestampMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'localId', 'title', 'amount', 'type', 'category',
+          'subcategory', 'accountLocalId', 'note',
+          'currencyCode', 'timestampMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.localId is int && data.localId >= 1
+        && isValidString(data.title, 1, 160)
+        && data.amount is number && data.amount > 0
+        && data.type in ['EXPENSE', 'INCOME', 'TRANSFER']
+        && isValidString(data.category, 1, 60)
+        && isValidString(data.subcategory, 0, 80)
+        && data.accountLocalId is int && data.accountLocalId >= 1
+        && (!('toAccountLocalId' in data) || (data.toAccountLocalId is int && data.toAccountLocalId >= 1))
+        && isValidString(data.note, 0, 500)
+        && isValidString(data.currencyCode, 3, 8)
+        && data.timestampMillis is int && data.timestampMillis >= 0
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'localId', 'name', 'targetAmount', 'savedAmount',
+          'dueDateMillis', 'colorArgb', 'currencyCode', 'localCreatedAtMillis',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'localId', 'name', 'targetAmount', 'savedAmount',
+          'colorArgb', 'localCreatedAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.localId is int && data.localId >= 1
+        && isValidString(data.name, 1, 120)
+        && data.targetAmount is number && data.targetAmount > 0
+        && data.savedAmount is number && data.savedAmount >= 0
+        && (!('dueDateMillis' in data) || (data.dueDateMillis is int && data.dueDateMillis >= 0))
+        && data.colorArgb is int
+        && (!('currencyCode' in data) || isValidString(data.currencyCode, 3, 8))
+        && data.localCreatedAtMillis is int && data.localCreatedAtMillis >= 0
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLoan(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'localId', 'personName', 'loanType', 'totalAmount',
+          'paidAmount', 'note', 'dueDateMillis', 'currencyCode',
+          'localCreatedAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'localId', 'personName', 'loanType', 'totalAmount',
+          'paidAmount', 'note', 'currencyCode',
+          'localCreatedAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.localId is int && data.localId >= 1
+        && isValidString(data.personName, 1, 120)
+        && data.loanType in ['I_OWE', 'OWED_TO_ME']
+        && data.totalAmount is number && data.totalAmount > 0
+        && data.paidAmount is number && data.paidAmount >= 0
+        && isValidString(data.note, 0, 500)
+        && (!('dueDateMillis' in data) || (data.dueDateMillis is int && data.dueDateMillis >= 0))
+        && isValidString(data.currencyCode, 3, 8)
+        && data.localCreatedAtMillis is int && data.localCreatedAtMillis >= 0
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBudget(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'categoryName', 'limitAmount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'categoryName', 'limitAmount', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && isValidString(data.categoryName, 1, 120)
+        && data.limitAmount is number && data.limitAmount >= 0
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId)
+        && isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId) && isValidId(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['userId', 'createdAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(categoryId)
+          && isValidManagedCategory(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(categoryId)
+          && isValidManagedCategory(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'categoryId', 'type', 'en', 'bn', 'colorArgb', 'iconKey',
+            'builtIn', 'active', 'legacyCategory', 'sortOrder', 'subcategories',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(accountId)
+          && isValidAccount(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(accountId)
+          && isValidAccount(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localId', 'name', 'type', 'balance', 'creditLimit',
+            'bankOrProvider', 'accountSubtype', 'cardNetwork', 'accountNumberLast4',
+            'colorArgb', 'cardPattern', 'currencyCode', 'multiCurrency',
+            'secondaryCurrencyCode', 'secondaryBalance', 'secondaryCreditLimit',
+            'sortOrder', 'localCreatedAtMillis', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(transactionId)
+          && isValidTransaction(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(transactionId)
+          && isValidTransaction(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localId', 'title', 'amount', 'type', 'category',
+            'subcategory', 'accountLocalId', 'toAccountLocalId', 'note',
+            'currencyCode', 'timestampMillis', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      match /goals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(goalId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(goalId)
+          && isValidGoal(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(goalId)
+          && isValidGoal(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localId', 'name', 'targetAmount', 'savedAmount',
+            'dueDateMillis', 'colorArgb', 'currencyCode', 'localCreatedAtMillis', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+
+      match /loans/{loanId} {
+        allow get: if isOwner(userId) && isValidId(loanId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(loanId)
+          && isValidLoan(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(loanId)
+          && isValidLoan(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localId', 'personName', 'loanType', 'totalAmount',
+            'paidAmount', 'note', 'dueDateMillis', 'currencyCode',
+            'localCreatedAtMillis', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(loanId);
+      }
+
+      match /budgets/{budgetId} {
+        allow get: if isOwner(userId) && isValidId(budgetId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(budgetId)
+          && isValidBudget(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(budgetId)
+          && isValidBudget(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'categoryName', 'limitAmount', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(budgetId);
+      }
+    }
+  }
+}

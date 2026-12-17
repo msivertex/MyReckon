@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+
+    <!-- Authentic Trust Axiata Pay (tap) layered circular/rounded badge motif with red, green, and white contrast -->
+
+    <!-- Outer crisp emerald-green rounded-squircle badge layer -->
+    <path
+        android:fillColor="#006A4E"
+        android:pathData="M11.0,2.6 L25.0,2.6 C29.8,2.6 33.4,6.2 33.4,11.0 L33.4,25.0 C33.4,29.8 29.8,33.4 25.0,33.4 L11.0,33.4 C6.2,33.4 2.6,29.8 2.6,25.0 L2.6,11.0 C2.6,6.2 6.2,2.6 11.0,2.6 Z" />
+
+    <!-- Bright green upper-left sheen layer -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M11.0,4.2 L25.0,4.2 C28.8,4.2 31.8,7.2 31.8,11.0 L31.8,14.8 C25.6,12.4 16.0,13.6 4.2,20.8 L4.2,11.0 C4.2,7.2 7.2,4.2 11.0,4.2 Z" />
+
+    <!-- Crisp pure white concentric contrast ring separating green and red layers -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.0,7.2 A10.8,10.8 0 1,0 18.0,28.8 A10.8,10.8 0 1,0 18.0,7.2 Z" />
+
+    <!-- Vibrant crimson-red inner circular core (iconic Bangladesh red-green-white tap motif) -->
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M18.0,9.8 A8.2,8.2 0 1,0 18.0,26.2 A8.2,8.2 0 1,0 18.0,9.8 Z" />
+
+    <!-- Inner white tap ripple arc & touch core -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M14.2,14.2 A5.4,5.4 0 0,1 21.8,14.2" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.0,16.4 A2.6,2.6 0 1,0 18.0,21.6 A2.6,2.6 0 1,0 18.0,16.4 Z" />
+</vector>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="24dp"
+    android:viewportWidth="38"
+    android:viewportHeight="34">
+
+    <!-- Authentic mCash geometric folded ribbon 'M' emblem in green and lime tones -->
+
+    <!-- Left vertical ribbon pillar (rich emerald green) -->
+    <path
+        android:fillColor="#047857"
+        android:pathData="M3.6,28.8 L3.6,5.6 L10.2,5.6 L10.2,28.8 Z" />
+
+    <!-- Right vertical ribbon pillar (deep forest green) -->
+    <path
+        android:fillColor="#065F46"
+        android:pathData="M27.8,5.6 L34.4,5.6 L34.4,28.8 L27.8,28.8 Z" />
+
+    <!-- Left-to-center descending folded ribbon plane (bright vibrant lime) -->
+    <path
+        android:fillColor="#84CC16"
+        android:pathData="M3.6,5.6 L10.6,5.6 L19.0,17.8 L19.0,25.6 Z" />
+
+    <!-- Center-to-right ascending folded ribbon plane (vibrant emerald) -->
+    <path
+        android:fillColor="#16A34A"
+        android:pathData="M19.0,25.6 L19.0,17.8 L27.4,5.6 L34.4,5.6 Z" />
+
+    <!-- Geometric ribbon crease shadow at the center valley fold -->
+    <path
+        android:fillColor="#047857"
+        android:pathData="M15.4,20.6 L19.0,17.8 L22.6,20.6 L19.0,25.6 Z" />
+
+    <!-- Subtle lime-white upper fold edge highlight -->
+    <path
+        android:fillColor="#BEF264"
+        android:pathData="M3.6,5.6 L10.6,5.6 L12.4,8.2 L5.4,8.2 Z" />
+</vector>

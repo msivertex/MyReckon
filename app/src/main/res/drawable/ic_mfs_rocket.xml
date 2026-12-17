@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="36"
+    android:viewportHeight="36">
+
+    <!-- Authentic Rocket (DBBL) upward-angled sharp rocket/dart emblem in signature purple (#8C3494) -->
+
+    <!-- Dynamic exhaust trail dart beneath rocket tail -->
+    <path
+        android:fillColor="#C026D3"
+        android:pathData="M11.6,21.2 L4.4,31.2 L14.8,24.4 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M11.8,22.4 L7.4,28.4 L13.6,24.2 Z" />
+
+    <!-- Left swept delta fin -->
+    <path
+        android:fillColor="#6B21A8"
+        android:pathData="M14.2,12.6 L6.2,13.8 L11.4,19.2 Z" />
+
+    <!-- Right swept delta fin -->
+    <path
+        android:fillColor="#6B21A8"
+        android:pathData="M23.4,21.8 L22.2,29.8 L16.8,24.6 Z" />
+
+    <!-- Sharp upward-angled main purple rocket/dart fuselage -->
+    <path
+        android:fillColor="#8C3494"
+        android:pathData="M31.6,4.4 C24.6,4.8 18.4,8.2 13.6,13.6 L10.6,18.8 L17.2,25.4 L22.4,22.4 C27.8,17.6 31.2,11.4 31.6,4.4 Z" />
+
+    <!-- Crisp bright lilac upper fuselage bevel for razor-sharp dart geometry -->
+    <path
+        android:fillColor="#B84DC2"
+        android:pathData="M31.6,4.4 C26.2,5.0 21.4,7.6 17.4,11.4 L20.4,14.4 C24.4,11.6 28.4,8.4 31.6,4.4 Z" />
+
+    <!-- Clean white circular cockpit window -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22.2,11.2 A2.6,2.6 0 1,0 22.2,16.4 A2.6,2.6 0 1,0 22.2,11.2 Z" />
+</vector>
