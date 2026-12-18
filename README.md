@@ -1,4 +1,6 @@
-# আমার হিসাব • Amar Hisab
+# My Reckon
+
+**Multi-Currency Finance**
 
 প্রতিদিনের আয়-ব্যয়, বাজেট, সঞ্চয় আর ধার-দেনা — সব হিসাব এক অ্যাপে, সহজ বাংলায়।
 
@@ -6,13 +8,13 @@ Your daily money, budget, savings and loans — beautifully simple, in Bangla an
 
 ## ⬇️ Download / ডাউনলোড
 
-**[Download AmarHisab.apk (Android)](https://github.com/msivertex/AmarHisab/releases/download/latest/AmarHisab.apk)**
+**[Download MyReckon.apk (Android)](https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk)**
 
-Landing page: see `docs/index.html` (GitHub Pages, when enabled: https://msivertex.github.io/AmarHisab/)
+Landing page: see `docs/index.html` (GitHub Pages: https://msivertex.github.io/MyReckon/)
 
 ## 📱 Android install steps / ইনস্টল করার নিয়ম
 
-1. Tap the download link above and download **AmarHisab.apk**.
+1. Tap the download link above and download **MyReckon.apk**.
 2. Open the downloaded file.
 3. If Android asks about **Unknown source / অজানা উৎস**, go to **Settings → Allow from this source / এই উৎস থেকে অনুমতি দিন**, turn it on, then go back.
 4. If a **“Harmful file”** or Play Protect warning appears, confirm the file came from this official download link, then choose **Download anyway** / **Install anyway** (তবুও ডাউনলোড / তবুও ইনস্টল করুন).

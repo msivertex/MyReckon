@@ -429,11 +429,12 @@ class NotificationBatch3RobolectricTest {
     }
 
     @Test
-    fun appUpdateManifestUrlPointsToRenamedAmarHisabRepository() {
+    fun appUpdateManifestUrlPointsToMyReckonRepository() {
         assertEquals(
-            "https://msivertex.github.io/AmarHisab/version.json",
+            "https://msivertex.github.io/MyReckon/version.json",
             APP_UPDATE_MANIFEST_URL
         )
+        assertFalse(APP_UPDATE_MANIFEST_URL.contains("AmarHisab"))
         assertFalse(APP_UPDATE_MANIFEST_URL.contains("Amar-hisab-"))
     }
 

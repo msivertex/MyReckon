@@ -1376,8 +1376,8 @@ data class AppStrings(
 
 object StringsProvider {
     val english = AppStrings(
-        appTitleBangla = "আমার হিসাব",
-        appTitleEnglish = "AMAR HISAB",
+        appTitleBangla = "My Reckon",
+        appTitleEnglish = "My Reckon",
         splashTagline = "Smart Personal Finance Wallet",
         offlineGuestBadge = "Instant Offline Guest Mode",
 
@@ -1588,14 +1588,14 @@ object StringsProvider {
         pinsDoNotMatch = "PINs do not match",
         changePinLabel = "Change 4-Digit PIN",
         lockNowLabel = "Lock Vault Now",
-        unlockVaultTitle = "Amar Hisab Vault Locked",
+        unlockVaultTitle = "My Reckon Vault Locked",
         enterPinToUnlock = "Enter your 4-digit PIN or use Biometrics to unlock",
         unlockWithBiometrics = "Unlock with Biometrics",
         usePinFallback = "Use 4-Digit PIN",
         incorrectPinError = "Incorrect PIN. Please try again.",
         hapticFeedbackLabel = "Haptic Touch Feedback",
-        aboutTitle = "About Amar Hisab",
-        aboutVersion = "v1.0.0 • 100% Offline Local Finance Vault",
+        aboutTitle = "About My Reckon",
+        aboutVersion = "v1.2.0 • 100% Offline Local Finance Vault",
         moreSuffix = "more",
         showKeypadBtn = "Open Calculator Keypad",
         hideKeypadBtn = "Collapse Keypad",
@@ -1761,11 +1761,11 @@ object StringsProvider {
         ),
         aboutPage = AboutPageStrings(
             pageTitle = "About",
-            tileSubtitle = "Version 1.0.0 • App & developer info",
-            appTitle = "আমার হিসাব",
-            tagline = "Your Money, Your Control.",
-            versionBadge = "Version 1.0.0",
-            description = "Amar Hisab is a modern and secure personal finance management app. Control your income, expenses, loans, budgets, and wallets completely offline with simplicity and clarity.",
+            tileSubtitle = "Version 1.2.0 • App & developer info",
+            appTitle = "My Reckon",
+            tagline = "Multi-Currency Finance",
+            versionBadge = "Version 1.2.0",
+            description = "My Reckon is a modern and secure personal finance management app. Control your income, expenses, loans, budgets, and wallets with simplicity and clarity.",
             developerLine = "Developer: Md. Shariful Islam",
             professionLine = "Profession: Technologist",
             locationLine = "Paikgacha, Khulna",
@@ -1854,7 +1854,7 @@ object StringsProvider {
             exportingPdfLabel = "Generating PDF report...",
             exportingCsvLabel = "Generating CSV file...",
             shareChooserTitle = "Share Monthly Financial Summary",
-            shareSubjectPrefix = "Amar Hisab Monthly Summary",
+            shareSubjectPrefix = "My Reckon Monthly Summary",
             exportReadyNotice = "Report ready — choose an app to share.",
             exportFailedNotice = "Unable to generate report right now. Please try again.",
             transactionsCountSuffix = "transactions",
@@ -1989,7 +1989,7 @@ object StringsProvider {
             whatsappOpenBtn = "Chat on WhatsApp",
             whatsappCopyBtn = "Copy",
             whatsappCopiedNotice = "Number copied",
-            assistantLabel = "Amar Hisab Support"
+            assistantLabel = "My Reckon Support"
         ),
         receiptVoice = ReceiptVoiceStrings(
             receiptScanTitle = "AI Scanning",
@@ -2020,8 +2020,8 @@ object StringsProvider {
     )
 
     val bangla = AppStrings(
-        appTitleBangla = "আমার হিসাব",
-        appTitleEnglish = "Amar Hisab",
+        appTitleBangla = "My Reckon",
+        appTitleEnglish = "My Reckon",
         splashTagline = "স্মার্ট ব্যক্তিগত আর্থিক ওয়ালেট",
         offlineGuestBadge = "তাৎক্ষণিক অফলাইন গেস্ট মোড",
 
@@ -2232,14 +2232,14 @@ object StringsProvider {
         pinsDoNotMatch = "দুটি পিন একরকম নয়",
         changePinLabel = "৪-ডিজিট পিন পরিবর্তন",
         lockNowLabel = "এখনই ভল্ট লক করুন",
-        unlockVaultTitle = "আমার হিসাব ভল্ট লক করা",
+        unlockVaultTitle = "My Reckon ভল্ট লক করা",
         enterPinToUnlock = "আনলক করতে ৪-ডিজিট পিন বা বায়োমেট্রিক ব্যবহার করুন",
         unlockWithBiometrics = "বায়োমেট্রিক দিয়ে আনলক",
         usePinFallback = "৪-ডিজিট পিন ব্যবহার করুন",
         incorrectPinError = "পিন সঠিক নয়। আবার চেষ্টা করুন।",
         hapticFeedbackLabel = "হ্যাপটিক ভাইব্রেশন ফিডব্যাক",
-        aboutTitle = "আমার হিসাব সম্পর্কে",
-        aboutVersion = "v1.0.0 • ১০০% অফলাইন লোকাল ভল্ট",
+        aboutTitle = "My Reckon সম্পর্কে",
+        aboutVersion = "v1.2.0 • ১০০% অফলাইন লোকাল ভল্ট",
         moreSuffix = "আরও",
         showKeypadBtn = "ক্যালকুলেটর কিপ্যাড খুলুন",
         hideKeypadBtn = "কিপ্যাড বন্ধ করুন",
@@ -2405,11 +2405,11 @@ object StringsProvider {
         ),
         aboutPage = AboutPageStrings(
             pageTitle = "সম্পর্কে",
-            tileSubtitle = "সংস্করণ 1.0.0 • অ্যাপ ও ডেভেলপার তথ্য",
-            appTitle = "আমার হিসাব",
-            tagline = "আপনার অর্থ, আপনার নিয়ন্ত্রণ।",
-            versionBadge = "সংস্করণ 1.0.0",
-            description = "আমার হিসাব একটি আধুনিক ও সুরক্ষিত ব্যক্তিগত অর্থ ব্যবস্থাপনা অ্যাপ। সম্পূর্ণ অফলাইনে আপনার আয়, ব্যয়, ঋণ, বাজেট ও ওয়ালেট নিয়ন্ত্রণ করুন সহজ ও স্বচ্ছভাবে।",
+            tileSubtitle = "সংস্করণ 1.2.0 • অ্যাপ ও ডেভেলপার তথ্য",
+            appTitle = "My Reckon",
+            tagline = "Multi-Currency Finance",
+            versionBadge = "সংস্করণ 1.2.0",
+            description = "My Reckon একটি আধুনিক ও সুরক্ষিত ব্যক্তিগত অর্থ ব্যবস্থাপনা অ্যাপ। আপনার আয়, ব্যয়, ঋণ, বাজেট ও ওয়ালেট নিয়ন্ত্রণ করুন সহজ ও স্বচ্ছভাবে।",
             developerLine = "ডেভেলপার: মোঃ শরিফুল ইসলাম",
             professionLine = "প্রোফেশন: টেকনোলজিস্ট",
             locationLine = "পাইকগাছা, খুলনা",
@@ -2498,7 +2498,7 @@ object StringsProvider {
             exportingPdfLabel = "PDF রিপোর্ট তৈরি হচ্ছে...",
             exportingCsvLabel = "CSV ফাইল তৈরি হচ্ছে...",
             shareChooserTitle = "মাসিক আর্থিক সারসংক্ষেপ শেয়ার করুন",
-            shareSubjectPrefix = "আমার হিসাব মাসিক সারসংক্ষেপ",
+            shareSubjectPrefix = "My Reckon মাসিক সারসংক্ষেপ",
             exportReadyNotice = "রিপোর্ট তৈরি হয়েছে — শেয়ার করার অ্যাপ বেছে নিন।",
             exportFailedNotice = "এই মুহূর্তে রিপোর্ট তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
             transactionsCountSuffix = "টি লেনদেন",
@@ -2633,7 +2633,7 @@ object StringsProvider {
             whatsappOpenBtn = "হোয়াটসঅ্যাপে চ্যাট করুন",
             whatsappCopyBtn = "কপি",
             whatsappCopiedNotice = "নম্বর কপি হয়েছে",
-            assistantLabel = "আমার হিসাব সাপোর্ট"
+            assistantLabel = "My Reckon সাপোর্ট"
         ),
         receiptVoice = ReceiptVoiceStrings(
             receiptScanTitle = "এআই স্ক্যানিং",

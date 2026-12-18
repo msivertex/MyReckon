@@ -1094,7 +1094,7 @@ private fun SupportComposerBar(
 }
 
 private fun openWhatsAppCustomerCare(context: Context, contextNote: String) {
-    val prefilled = Uri.encode("আসসালামু আলাইকুম, 'আমার হিসাব' অ্যাপের সাপোর্ট প্রয়োজন।")
+    val prefilled = Uri.encode("আসসালামু আলাইকুম, 'My Reckon' অ্যাপের সাপোর্ট প্রয়োজন।")
     val waUri = Uri.parse("https://wa.me/$SUPPORT_WHATSAPP_DIGITS?text=$prefilled")
     val intent = Intent(Intent.ACTION_VIEW, waUri).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1112,5 +1112,5 @@ private fun openWhatsAppCustomerCare(context: Context, contextNote: String) {
 
 private fun copyWhatsAppNumber(context: Context) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    clipboard?.setPrimaryClip(ClipData.newPlainText("Amar Hisab Support", SUPPORT_WHATSAPP_DISPLAY))
+    clipboard?.setPrimaryClip(ClipData.newPlainText("My Reckon Support", SUPPORT_WHATSAPP_DISPLAY))
 }

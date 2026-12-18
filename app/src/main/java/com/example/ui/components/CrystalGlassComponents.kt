@@ -1288,7 +1288,7 @@ fun AmarHisabLogoBadge(
                 spotColor = glowSecondary.copy(alpha = if (crystal.isDark) 0.60f else 0.46f)
             )
             .clip(shape)
-            .background(MaterialTheme.colorScheme.primary)
+            .background(Color(0xFFFEFEFE))
             .border(
                 width = 1.8.dp,
                 brush = Brush.linearGradient(
@@ -1303,7 +1303,7 @@ fun AmarHisabLogoBadge(
     ) {
         Image(
             painter = painterResource(id = R.drawable.img_amar_hisab_logo),
-            contentDescription = "Amar Hisab Logo",
+            contentDescription = "My Reckon Logo",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()

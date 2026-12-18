@@ -131,7 +131,7 @@ class ExampleRobolectricTest {
     fun `read string from context`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
-        assertEquals("Amar Hisab", appName)
+        assertEquals("My Reckon", appName)
     }
 
     @Test
@@ -165,13 +165,16 @@ class ExampleRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("welcome_screen").assertIsDisplayed()
-        composeRule.onNodeWithText("আমার হিসাব").assertIsDisplayed()
-        composeRule.onNodeWithText("AMAR HISAB").assertIsDisplayed()
-        composeRule.onNodeWithText("SMART PERSONAL FINANCE VAULT").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("welcome_brand_title").assertIsDisplayed()
+        composeRule.onNodeWithText("My Reckon").assertIsDisplayed()
+        composeRule.onNodeWithTag("welcome_brand_subtitle").assertIsDisplayed()
+        composeRule.onNodeWithText("Multi-Currency Finance").assertIsDisplayed()
+        composeRule.onNodeWithText("আমার হিসাব").assertDoesNotExist()
+        composeRule.onNodeWithText("100% offline", substring = true, ignoreCase = true).assertDoesNotExist()
         composeRule.onNodeWithTag("welcome_google_signin_button").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("CONTINUE WITH GOOGLE").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue with Google").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_guest_button").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("CONTINUE AS OFFLINE GUEST").assertIsDisplayed()
+        composeRule.onNodeWithText("Offline Guest Mode").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_developer_attribution").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Developed by MD Shariful Islam").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_guest_button").performClick()
@@ -1418,12 +1421,12 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithText("সম্পর্কে").assertIsDisplayed()
         composeRule.onNodeWithTag("about_main_card").assertIsDisplayed()
         composeRule.onNodeWithTag("about_app_logo").assertIsDisplayed()
-        composeRule.onNodeWithText("আমার হিসাব").assertIsDisplayed()
-        composeRule.onNodeWithText("আপনার অর্থ, আপনার নিয়ন্ত্রণ।").assertIsDisplayed()
+        composeRule.onNodeWithText("My Reckon").assertIsDisplayed()
+        composeRule.onNodeWithText("Multi-Currency Finance").assertIsDisplayed()
         composeRule.onNodeWithTag("about_version_badge").assertIsDisplayed()
-        composeRule.onNodeWithText("সংস্করণ 1.0.0").assertIsDisplayed()
+        composeRule.onNodeWithText("সংস্করণ 1.2.0").assertIsDisplayed()
         composeRule.onNodeWithText(
-            "আমার হিসাব একটি আধুনিক ও সুরক্ষিত ব্যক্তিগত অর্থ ব্যবস্থাপনা অ্যাপ। সম্পূর্ণ অফলাইনে আপনার আয়, ব্যয়, ঋণ, বাজেট ও ওয়ালেট নিয়ন্ত্রণ করুন সহজ ও স্বচ্ছভাবে।"
+            "My Reckon একটি আধুনিক ও সুরক্ষিত ব্যক্তিগত অর্থ ব্যবস্থাপনা অ্যাপ। আপনার আয়, ব্যয়, ঋণ, বাজেট ও ওয়ালেট নিয়ন্ত্রণ করুন সহজ ও স্বচ্ছভাবে।"
         ).assertIsDisplayed()
 
         composeRule.onNodeWithTag("about_developer_credits").performScrollTo().assertIsDisplayed()

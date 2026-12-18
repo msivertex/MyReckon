@@ -1041,7 +1041,7 @@ object MonthlyReportExporter {
         val mainCurLabel = AccountNameResolver.currencyShortLabel(payload.mainCurrencyCode)
         val copy = ReportLocalizedStrings.forLanguage(payload.language)
         return buildList {
-            add("Amar Hisab - Monthly Financial Summary (${payload.periodLabel})")
+            add("My Reckon - Monthly Financial Summary (${payload.periodLabel})")
             add("Account Holder: ${toPdfAscii(payload.userName)} | Generated: ${dateFmt.format(Date(payload.generatedAtMillis))}")
             add("----------------------------------------------------------------------")
             add("Total Income : $mainCurLabel ${formatNumeric(payload.totalIncome)}")
@@ -1173,7 +1173,7 @@ object MonthlyReportExporter {
             ReportPeriodType.MONTHLY -> "monthly_summary"
         }
         val safeLangTag = payload.language.code.lowercase(Locale.US).replace("-", "_")
-        val fileName = "amar_hisab_${periodPrefix}_${payload.fileSlug}_${safeLangTag}.${format.extension}"
+        val fileName = "MyReckon_${periodPrefix}_${payload.fileSlug}_${safeLangTag}.${format.extension}"
         val outFile = File(reportsDir, fileName)
 
         when (format) {

@@ -2,7 +2,7 @@
 
 Status: prepared only. Current publishing is unchanged: `.github/workflows/android.yml`
 builds `assembleDebug`, signs with the stable debug key restored from the
-`DEBUG_KEYSTORE_BASE64` secret, and publishes `AmarHisab.apk` to the `latest` release.
+`DEBUG_KEYSTORE_BASE64` secret, and publishes `MyReckon.apk` to the `latest` release.
 Do not switch to release signing until the release secrets below exist — doing so
 before then would break the working download.
 
@@ -61,7 +61,7 @@ In `.github/workflows/android.yml`, replace the debug keystore restore +
 And update the copy step source path from
 `app/build/outputs/apk/debug/app-debug.apk` to
 `app/build/outputs/apk/release/app-release.apk`
-(keep the published asset name `AmarHisab.apk` and tag `latest` so the landing
+(keep the published asset name `MyReckon.apk` and tag `latest` so the landing
 page download link keeps working).
 
 Alternative safer rollout: keep the debug job as-is and add a separate

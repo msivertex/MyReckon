@@ -915,16 +915,16 @@ fun SettingsScreen(
                     strings = strings,
                     onBack = { activeSubPage = parentSectionPage },
                     onExportJsonClick = {
-                        exportJsonLauncher.launch("amar_hisab_backup_$dateStamp.json")
+                        exportJsonLauncher.launch("MyReckon_backup_$dateStamp.json")
                     },
                     onExportCsvClick = {
-                        exportCsvLauncher.launch("amar_hisab_ledger_$dateStamp.csv")
+                        exportCsvLauncher.launch("MyReckon_ledger_$dateStamp.csv")
                     },
                     onImportRestoreClick = {
                         restoreJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                     },
                     onDownloadSampleTemplateClick = {
-                        exportTemplateLauncher.launch("amar_hisab_sample_template.csv")
+                        exportTemplateLauncher.launch("MyReckon_sample_template.csv")
                     },
                     onTriggerGoogleSignIn = {},
                     onDeleteAllFinancialData = onDeleteAllFinancialData,

@@ -34,6 +34,13 @@ val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Normal)
 )
 
+// Elegant luxury editorial serif display font for the "My Reckon" brand wordmark
+val BrandLuxurySerifFamily = FontFamily(
+    Font(R.font.playfair_display, FontWeight.Normal),
+    Font(R.font.playfair_display, FontWeight.SemiBold),
+    Font(R.font.playfair_display, FontWeight.Bold)
+)
+
 // Premium tabular-nums numeric display styles for Home balances, spend metrics, and account cards
 // (currency/amount scaling rules intentionally kept unchanged)
 val NumericHeroBalanceStyle = TextStyle(

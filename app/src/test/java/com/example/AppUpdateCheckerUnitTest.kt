@@ -46,8 +46,8 @@ class AppUpdateCheckerUnitTest {
     private fun sampleJson(
         versionCode: Int = 3,
         versionName: String = "1.2.0",
-        apkUrl: String = "https://msivertex.github.io/AmarHisab/AmarHisab-1.2.0.apk",
-        landingUrl: String = "https://msivertex.github.io/AmarHisab/",
+        apkUrl: String = "https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk",
+        landingUrl: String = "https://msivertex.github.io/MyReckon/",
         minSupportedVersionCode: Int = 1,
         notesBn: String = "নতুন ফিচার ও বাগ ফিক্স",
         notesEn: String = "New features and bug fixes"
@@ -76,9 +76,9 @@ class AppUpdateCheckerUnitTest {
         assertNotNull(parsed)
         assertEquals(3, parsed!!.versionCode)
         assertEquals("1.2.0", parsed.versionName)
-        assertEquals("https://msivertex.github.io/AmarHisab/version.json", APP_UPDATE_MANIFEST_URL)
-        assertEquals("https://msivertex.github.io/AmarHisab/AmarHisab-1.2.0.apk", parsed.apkUrl)
-        assertEquals("https://msivertex.github.io/AmarHisab/", parsed.landingUrl)
+        assertEquals("https://msivertex.github.io/MyReckon/version.json", APP_UPDATE_MANIFEST_URL)
+        assertEquals("https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk", parsed.apkUrl)
+        assertEquals("https://msivertex.github.io/MyReckon/", parsed.landingUrl)
         assertEquals(1, parsed.minSupportedVersionCode)
 
         // Notes rules: BN -> notesBn, EN -> notesEn, other languages -> notesEn fallback

@@ -68,7 +68,7 @@ data class ReportLocalizedCopy(
 object ReportLocalizedStrings {
 
     private val english = ReportLocalizedCopy(
-        brandTitle = "Amar Hisab",
+        brandTitle = "My Reckon",
         dailyTab = "Daily",
         weeklyTab = "Weekly",
         monthlyTab = "Monthly",
@@ -107,7 +107,7 @@ object ReportLocalizedStrings {
     )
 
     private val bangla = ReportLocalizedCopy(
-        brandTitle = "আমার হিসাব",
+        brandTitle = "My Reckon",
         dailyTab = "দৈনিক",
         weeklyTab = "সাপ্তাহিক",
         monthlyTab = "মাসিক",
@@ -146,7 +146,7 @@ object ReportLocalizedStrings {
     )
 
     private val arabic = ReportLocalizedCopy(
-        brandTitle = "أمار حساب",
+        brandTitle = "My Reckon",
         dailyTab = "يومي",
         weeklyTab = "أسبوعي",
         monthlyTab = "شهري",
@@ -185,7 +185,7 @@ object ReportLocalizedStrings {
     )
 
     private val hindi = ReportLocalizedCopy(
-        brandTitle = "अमार हिसाब",
+        brandTitle = "My Reckon",
         dailyTab = "दैनिक",
         weeklyTab = "साप्ताहिक",
         monthlyTab = "मासिक",
@@ -219,12 +219,12 @@ object ReportLocalizedStrings {
         voucherQrSubtitle = "लेन-देन रसीद सत्यापित करने के लिए स्कैन करें",
         txCountSuffix = "लेन-देन",
         transferShortLabel = "ट्रांसफर",
-        footerText = "अमार हिसाब द्वारा निर्मित • व्यक्तिगत वित्त वॉल्ट",
+        footerText = "My Reckon द्वारा निर्मित • व्यक्तिगत वित्त वॉल्ट",
         shareTitlePrefix = "अमार हिसाब रसीद"
     )
 
     private val urdu = ReportLocalizedCopy(
-        brandTitle = "امار حساب",
+        brandTitle = "My Reckon",
         dailyTab = "یومیہ",
         weeklyTab = "ہفتہ وار",
         monthlyTab = "ماہانہ",
@@ -258,7 +258,7 @@ object ReportLocalizedStrings {
         voucherQrSubtitle = "لین دین کی رسید کی تصدیق کے لیے اسکین کریں",
         txCountSuffix = "لین دین",
         transferShortLabel = "منتقلی",
-        footerText = "امار حساب کے ذریعے تیار کردہ • ذاتی مالیاتی والٹ",
+        footerText = "My Reckon کے ذریعے تیار کردہ • ذاتی مالیاتی والٹ",
         shareTitlePrefix = "امار حساب رسید"
     )
 
@@ -848,7 +848,7 @@ object ReportLocalizedStrings {
     )
 
     private val tamil = ReportLocalizedCopy(
-        brandTitle = "அமார் ஹிசாப்",
+        brandTitle = "My Reckon",
         dailyTab = "தினசரி",
         weeklyTab = "வாராந்திர",
         monthlyTab = "மாதாந்திர",
@@ -887,7 +887,7 @@ object ReportLocalizedStrings {
     )
 
     private val telugu = ReportLocalizedCopy(
-        brandTitle = "అమార్ హిసాబ్",
+        brandTitle = "My Reckon",
         dailyTab = "రోజువారీ",
         weeklyTab = "వారాంతపు",
         monthlyTab = "నెలవారీ",
@@ -926,7 +926,7 @@ object ReportLocalizedStrings {
     )
 
     private val gujarati = ReportLocalizedCopy(
-        brandTitle = "અમાર હિસાબ",
+        brandTitle = "My Reckon",
         dailyTab = "દૈનિક",
         weeklyTab = "સાપ્તાહિક",
         monthlyTab = "માસિક",
@@ -965,7 +965,7 @@ object ReportLocalizedStrings {
     )
 
     private val kannada = ReportLocalizedCopy(
-        brandTitle = "ಅಮಾರ್ ಹಿಸಾಬ್",
+        brandTitle = "My Reckon",
         dailyTab = "ದೈನಂದಿನ",
         weeklyTab = "ವಾರದ",
         monthlyTab = "ಮಾಸಿಕ",
@@ -1004,7 +1004,7 @@ object ReportLocalizedStrings {
     )
 
     private val malayalam = ReportLocalizedCopy(
-        brandTitle = "അമാർ ഹിസാബ്",
+        brandTitle = "My Reckon",
         dailyTab = "ദൈനംദിന",
         weeklyTab = "ആഴ്ചതോറും",
         monthlyTab = "പ്രതിമാസ",
@@ -1043,7 +1043,7 @@ object ReportLocalizedStrings {
     )
 
     private val punjabi = ReportLocalizedCopy(
-        brandTitle = "ਅਮਾਰ ਹਿਸਾਬ",
+        brandTitle = "My Reckon",
         dailyTab = "ਰੋਜ਼ਾਨਾ",
         weeklyTab = "ਹਫ਼ਤਾਵਾਰੀ",
         monthlyTab = "ਮਹੀਨਾਵਾਰ",
@@ -1082,7 +1082,7 @@ object ReportLocalizedStrings {
     )
 
     private val odia = ReportLocalizedCopy(
-        brandTitle = "ଅମାର ହିସାବ",
+        brandTitle = "My Reckon",
         dailyTab = "ଦୈନିକ",
         weeklyTab = "ସାପ୍ତାହିକ",
         monthlyTab = "ମାସିକ",
@@ -1121,7 +1121,7 @@ object ReportLocalizedStrings {
     )
 
     private val assamese = ReportLocalizedCopy(
-        brandTitle = "আমাৰ হিচাপ",
+        brandTitle = "My Reckon",
         dailyTab = "দৈনিক",
         weeklyTab = "সাপ্তাহিক",
         monthlyTab = "মাহেকীয়া",
@@ -1160,7 +1160,7 @@ object ReportLocalizedStrings {
     )
 
     private val sinhala = ReportLocalizedCopy(
-        brandTitle = "අමාර් හිසාබ්",
+        brandTitle = "My Reckon",
         dailyTab = "දෛනික",
         weeklyTab = "සතිපතා",
         monthlyTab = "මාසික",

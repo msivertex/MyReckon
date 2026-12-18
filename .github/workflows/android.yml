@@ -1,4 +1,4 @@
-name: Build & Publish Amar Hisab APK
+name: Build & Publish My Reckon APK
 
 on:
   push:
@@ -69,8 +69,8 @@ jobs:
         if: ${{ false }}
         run: |
           mkdir -p apk
-          cp app/build/outputs/apk/debug/app-debug.apk apk/AmarHisab.apk
-          ls -lh apk/AmarHisab.apk
+          cp app/build/outputs/apk/debug/app-debug.apk apk/MyReckon.apk
+          ls -lh apk/MyReckon.apk
 
       - name: Decode release keystore from secret
         env:
@@ -125,12 +125,12 @@ jobs:
           fi
           ./gradlew assembleRelease --stacktrace
 
-      - name: Copy release APK to AmarHisab.apk
+      - name: Copy release APK to MyReckon.apk
         run: |
-          cp app/build/outputs/apk/release/app-release.apk AmarHisab.apk
+          cp app/build/outputs/apk/release/app-release.apk MyReckon.apk
           mkdir -p apk
-          cp AmarHisab.apk apk/AmarHisab.apk
-          ls -lh AmarHisab.apk apk/AmarHisab.apk app/build/outputs/apk/release/app-release.apk
+          cp MyReckon.apk apk/MyReckon.apk
+          ls -lh MyReckon.apk apk/MyReckon.apk app/build/outputs/apk/release/app-release.apk
 
       - name: Verify release APK signature with apksigner
         run: |
@@ -139,17 +139,17 @@ jobs:
             echo "::error::apksigner not found under Android SDK build-tools."
             exit 1
           fi
-          "$APKSIGNER" verify --print-certs AmarHisab.apk | tee release-apksigner.txt
+          "$APKSIGNER" verify --print-certs MyReckon.apk | tee release-apksigner.txt
           echo "## Release APK apksigner certificate" >> "$GITHUB_STEP_SUMMARY"
           grep -i 'SHA-256 digest' release-apksigner.txt >> "$GITHUB_STEP_SUMMARY" || cat release-apksigner.txt >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload AmarHisab-APK artifact
+      - name: Upload MyReckon-APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AmarHisab-APK
+          name: MyReckon-APK
           path: |
-            AmarHisab.apk
-            apk/AmarHisab.apk
+            MyReckon.apk
+            apk/MyReckon.apk
             app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
@@ -168,12 +168,12 @@ jobs:
         with:
           tag_name: latest
           target_commitish: ${{ github.sha }}
-          name: Amar Hisab (Latest)
+          name: My Reckon (Latest)
           body: |
-            Release-signed Amar Hisab APK (AmarHisab.apk) — signed with the stable release keystore; future updates install over this build.
-            Direct download: https://github.com/msivertex/AmarHisab/releases/download/latest/AmarHisab.apk
+            Release-signed My Reckon APK (MyReckon.apk) — signed with the stable release keystore; future updates install over this build.
+            Direct download: https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk
           files: |
-            AmarHisab.apk
+            MyReckon.apk
             release-signing-fingerprints.txt
             signing-fingerprints.txt
           fail_on_unmatched_files: true

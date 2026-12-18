@@ -1,8 +1,8 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
-  "apkUrl": "https://github.com/msivertex/AmarHisab/releases/download/latest/AmarHisab.apk",
-  "landingUrl": "https://msivertex.github.io/AmarHisab/",
+  "versionCode": 3,
+  "versionName": "1.2.0",
+  "apkUrl": "https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk",
+  "landingUrl": "https://msivertex.github.io/MyReckon/",
   "notesEn": "New notification system added.",
   "notesBn": "নতুন notification system যোগ হয়েছে।",
   "minSupportedVersionCode": 1

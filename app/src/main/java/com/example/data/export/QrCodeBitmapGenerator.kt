@@ -30,7 +30,7 @@ object QrCodeBitmapGenerator {
         fgColor: Int = Color.parseColor("#0F172A"),
         bgColor: Int = Color.WHITE
     ): Bitmap {
-        val safeContent = content.trim().ifBlank { "Amar Hisab Verification" }
+        val safeContent = content.trim().ifBlank { "My Reckon Verification" }
         val safeSize = sizePx.coerceIn(128, 1024)
         return runCatching {
             val hints = mapOf(

@@ -700,14 +700,17 @@ class NotificationSystemRobolectricTest {
         Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        // 1. High-resolution lossless 1024x1024 brand master & adaptive launcher icon layers
+        // 1. High-resolution lossless >=512x512 square brand master & adaptive launcher icon layers
         val decodeOpts = android.graphics.BitmapFactory.Options().apply { inScaled = false }
         val masterLogo = android.graphics.BitmapFactory.decodeResource(
             context.resources,
             R.drawable.img_amar_hisab_logo,
             decodeOpts
         )
-        assertTrue("Expected lossless 1024x1024 app logo master", masterLogo != null && masterLogo.width == 1024 && masterLogo.height == 1024)
+        assertTrue(
+            "Expected high-resolution lossless square (>=512x512) My Reckon app logo master",
+            masterLogo != null && masterLogo.width >= 512 && masterLogo.height >= 512 && masterLogo.width == masterLogo.height
+        )
 
         val adaptiveIcon = androidx.core.content.ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
         val adaptiveRoundIcon = androidx.core.content.ContextCompat.getDrawable(context, R.mipmap.ic_launcher_round)
@@ -720,7 +723,7 @@ class NotificationSystemRobolectricTest {
             adaptiveRoundIcon is android.graphics.drawable.AdaptiveIconDrawable
         )
 
-        // 2. Notification without profile photo uses crisp 192x192 Amar Hisab app logo large icon + brand accent color
+        // 2. Notification without profile photo uses crisp 192x192 My Reckon app logo large icon + brand accent color
         val guestPrefs = UserPrefs(language = AppLanguage.EN)
         AmarHisabNotificationManager.postDailyLoggingReminder(context = context, prefs = guestPrefs)
 

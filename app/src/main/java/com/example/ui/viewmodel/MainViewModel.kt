@@ -2930,15 +2930,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         ?: throw IllegalStateException("Cannot read backup file.")
                 }
                 val parsedRoot = org.json.JSONObject(jsonString)
+                val appField = parsedRoot.optString("app")
                 val looksValid = parsedRoot.has("accounts") ||
                     parsedRoot.has("transactions") ||
-                    parsedRoot.optString("app").equals("Amar Hisab", ignoreCase = true)
+                    appField.equals("My Reckon", ignoreCase = true) ||
+                    appField.equals("Amar Hisab", ignoreCase = true)
                 if (!looksValid) {
                     throw IllegalArgumentException(
                         if (uiState.value.prefs.language == AppLanguage.BN) {
-                            "এটি সঠিক 'আমার হিসাব' ব্যাকআপ ফাইল নয় (.json ফাইল নির্বাচন করুন)।"
+                            "এটি সঠিক 'My Reckon' ব্যাকআপ ফাইল নয় (.json ফাইল নির্বাচন করুন)।"
                         } else {
-                            "Not a valid Amar Hisab backup file. Please select a .json backup."
+                            "Not a valid My Reckon backup file. Please select a .json backup."
                         }
                     )
                 }
@@ -2979,7 +2981,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.US)
                         .format(java.util.Date())
-                    val outFile = File(dir, "amar_hisab_backup_$stamp.json")
+                    val outFile = File(dir, "MyReckon_backup_$stamp.json")
                     outFile.writeText(json, Charsets.UTF_8)
                     outFile
                 }

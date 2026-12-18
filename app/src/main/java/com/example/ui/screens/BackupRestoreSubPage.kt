@@ -304,9 +304,9 @@ fun BackupRestoreSubPage(
                                     context = context,
                                     file = file,
                                     chooserTitle = if (isBn) {
-                                        "আমার হিসাব ব্যাকআপ ফাইল শেয়ার করুন"
+                                        "My Reckon ব্যাকআপ ফাইল শেয়ার করুন"
                                     } else {
-                                        "Share Amar Hisab Backup File"
+                                        "Share My Reckon Backup File"
                                     }
                                 )
                             }
@@ -821,7 +821,7 @@ private fun shareBackupJsonFile(context: Context, file: File, chooserTitle: Stri
 private fun shareSampleTemplateCsv(context: Context, chooserTitle: String) {
     runCatching {
         val dir = File(context.cacheDir, "templates").apply { mkdirs() }
-        val file = File(dir, "amar_hisab_sample_template.csv")
+        val file = File(dir, "MyReckon_sample_template.csv")
         val content = BackupManager.generateSampleTemplateCsv()
         file.outputStream().use { out ->
             out.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))

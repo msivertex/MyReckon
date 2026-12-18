@@ -16,7 +16,7 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
-const val APP_UPDATE_MANIFEST_URL = "https://msivertex.github.io/AmarHisab/version.json"
+const val APP_UPDATE_MANIFEST_URL = "https://msivertex.github.io/MyReckon/version.json"
 const val APP_UPDATE_TIMEOUT_SECONDS = 5L
 const val APP_UPDATE_SNOOZE_DURATION_MILLIS = 1L * 24L * 60L * 60L * 1000L
 

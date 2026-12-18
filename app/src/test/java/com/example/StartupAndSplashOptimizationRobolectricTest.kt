@@ -132,20 +132,20 @@ class StartupAndSplashOptimizationRobolectricTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithTag("splash_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("splash_logo", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("splash_title_bangla", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("আমার হিসাব", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("AMAR HISAB", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("স্মার্ট ব্যক্তিগত আর্থিক ওয়ালেট", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("splash_title_english", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("My Reckon", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Multi-Currency Finance", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("আমার হিসাব", useUnmergedTree = true).assertDoesNotExist()
         assertEquals(0, finishedCount)
 
-        // Advance past slide-up (~550ms) and verify "আমার হিসাব" stays strictly on 1 single line
+        // Advance past slide-up (~550ms) and verify "My Reckon" stays strictly on 1 single line
         composeRule.mainClock.advanceTimeBy(600L)
-        val banglaNode = composeRule.onNodeWithTag("splash_title_bangla", useUnmergedTree = true)
+        val titleNode = composeRule.onNodeWithTag("splash_title_english", useUnmergedTree = true)
             .fetchSemanticsNode()
         val textLayoutResults = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        banglaNode.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
+        titleNode.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
             .action?.invoke(textLayoutResults)
-        assertTrue("Expected text layout result for Bangla splash title", textLayoutResults.isNotEmpty())
+        assertTrue("Expected text layout result for My Reckon splash title", textLayoutResults.isNotEmpty())
         assertEquals(1, textLayoutResults.first().lineCount)
 
         // Timing budget: ~550ms slide-up + ~400ms hold + ~250ms cross-fade = ~1.20s total

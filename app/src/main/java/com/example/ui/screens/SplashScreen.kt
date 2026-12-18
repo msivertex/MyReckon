@@ -41,14 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.localization.AppStrings
 import com.example.ui.components.AmarHisabLogoBadge
+import com.example.ui.theme.BrandLuxurySerifFamily
 import com.example.ui.theme.DarkCanvasMid
-import com.example.ui.theme.DarkTextPrimary
-import com.example.ui.theme.HindSiliguriFamily
 import com.example.ui.theme.OutfitFontFamily
-import com.example.ui.theme.SkyCyanBright
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 internal val SplashNavyBackground: Color = DarkCanvasMid
 private val SplashNavyAmbientGlow: Color = Color(0xFF142544)
@@ -76,8 +73,7 @@ fun SplashScreen(
     var minDurationElapsed by remember { mutableStateOf(false) }
     var finishedDispatched by remember { mutableStateOf(false) }
 
-    var banglaTitleFontSizeSp by remember(strings.appTitleBangla) { mutableFloatStateOf(30f) }
-    var englishTitleFontSizeSp by remember(strings.appTitleEnglish) { mutableFloatStateOf(18f) }
+    var brandTitleFontSizeSp by remember { mutableFloatStateOf(42f) }
 
     val dispatchFinish: () -> Unit = {
         if (!finishedDispatched && isAppReadyState.value) {
@@ -122,10 +118,6 @@ fun SplashScreen(
         }
     }
 
-    val taglineHasBangla = remember(strings.splashTagline) {
-        strings.splashTagline.any { ch -> ch in '\u0980'..'\u09FF' }
-    }
-
     val density = LocalDensity.current
     val logoTravelPx = with(density) { 30.dp.toPx() }
     val titleTravelPx = with(density) { 24.dp.toPx() }
@@ -144,11 +136,11 @@ fun SplashScreen(
                             SplashNavyAmbientGlow.copy(alpha = 0.42f * logoProgress.value),
                             Color.Transparent
                         ),
-                        center = Offset(size.width / 2f, size.height * 0.44f),
+                        center = Offset(size.width / 2f, size.height * 0.46f),
                         radius = radius
                     ),
                     radius = radius,
-                    center = Offset(size.width / 2f, size.height * 0.44f)
+                    center = Offset(size.width / 2f, size.height * 0.46f)
                 )
             }
             .safeDrawingPadding()
@@ -162,7 +154,9 @@ fun SplashScreen(
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -177,12 +171,12 @@ fun SplashScreen(
                 }
             ) {
                 AmarHisabLogoBadge(
-                    size = 108.dp,
+                    size = 114.dp,
                     modifier = Modifier.testTag("splash_logo")
                 )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(26.dp))
 
             Column(
                 modifier = Modifier
@@ -195,47 +189,22 @@ fun SplashScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = strings.appTitleBangla,
+                    text = "My Reckon",
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontFamily = HindSiliguriFamily,
+                        fontFamily = BrandLuxurySerifFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = banglaTitleFontSizeSp.sp,
-                        lineHeight = (banglaTitleFontSizeSp * 1.2f).sp
+                        fontSize = brandTitleFontSizeSp.sp,
+                        lineHeight = (brandTitleFontSizeSp * 1.15f).sp,
+                        letterSpacing = 1.6.sp
                     ),
-                    color = DarkTextPrimary,
+                    color = Color.White,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Visible,
                     onTextLayout = { layoutResult ->
-                        if ((layoutResult.didOverflowWidth || layoutResult.lineCount > 1) && banglaTitleFontSizeSp > 18f) {
-                            banglaTitleFontSizeSp = (banglaTitleFontSizeSp - 2f).coerceAtLeast(18f)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("splash_title_bangla")
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = strings.appTitleEnglish.uppercase(Locale.ROOT),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = englishTitleFontSizeSp.sp,
-                        lineHeight = (englishTitleFontSizeSp * 1.25f).sp,
-                        letterSpacing = 3.2.sp
-                    ),
-                    color = SkyCyanBright,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Visible,
-                    onTextLayout = { layoutResult ->
-                        if ((layoutResult.didOverflowWidth || layoutResult.lineCount > 1) && englishTitleFontSizeSp > 12f) {
-                            englishTitleFontSizeSp = (englishTitleFontSizeSp - 1.5f).coerceAtLeast(12f)
+                        if ((layoutResult.didOverflowWidth || layoutResult.lineCount > 1) && brandTitleFontSizeSp > 24f) {
+                            brandTitleFontSizeSp = (brandTitleFontSizeSp - 2f).coerceAtLeast(24f)
                         }
                     },
                     modifier = Modifier
@@ -247,17 +216,17 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = strings.splashTagline,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = if (taglineHasBangla) HindSiliguriFamily else OutfitFontFamily,
+                text = "Multi-Currency Finance",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    letterSpacing = if (taglineHasBangla) 0.2.sp else 0.7.sp
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    letterSpacing = 1.8.sp
                 ),
                 color = SplashTaglineColor,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {

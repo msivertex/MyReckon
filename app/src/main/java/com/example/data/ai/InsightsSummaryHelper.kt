@@ -273,9 +273,9 @@ object InsightsSummaryHelper {
         }
 
         val greeting = if (userName.isNotBlank()) {
-            "আসসালামু আলাইকুম $userName। আমার হিসাবের বিস্তারিত আর্থিক সারসংক্ষেপে স্বাগতম।"
+            "আসসালামু আলাইকুম $userName। My Reckon-এর বিস্তারিত আর্থিক সারসংক্ষেপে স্বাগতম।"
         } else {
-            "আমার হিসাবের বিস্তারিত আর্থিক সারসংক্ষেপে স্বাগতম।"
+            "My Reckon-এর বিস্তারিত আর্থিক সারসংক্ষেপে স্বাগতম।"
         }
 
         val sections = mutableListOf<String>()
@@ -449,9 +449,9 @@ object InsightsSummaryHelper {
         }
 
         val greeting = if (userName.isNotBlank()) {
-            "Hello $userName. Welcome to your detailed Amar Hisab financial summary."
+            "Hello $userName. Welcome to your detailed My Reckon financial summary."
         } else {
-            "Welcome to your detailed Amar Hisab financial summary."
+            "Welcome to your detailed My Reckon financial summary."
         }
 
         val sections = mutableListOf<String>()
@@ -599,7 +599,7 @@ object InsightsSummaryHelper {
         } + if (periodLabel.isNotBlank()) " ($periodLabel)" else ""
 
         val greeting = if (userName.isNotBlank()) {
-            "مرحباً $userName. إليك الملخص المالي المفصل من تطبيق আমার হিসাব."
+            "مرحباً $userName. إليك الملخص المالي المفصل من تطبيق My Reckon."
         } else {
             "مرحباً بك في الملخص المالي المفصل."
         }

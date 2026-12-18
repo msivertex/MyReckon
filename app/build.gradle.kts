@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.amarhisab.kqzmxp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 3
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -146,7 +146,7 @@ dependencies {
 val syncSingleExplorerApk by tasks.registering(Sync::class) {
   from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
   into(rootProject.layout.projectDirectory.dir("apk"))
-  rename { "AmarHisab.apk" }
+  rename { "MyReckon.apk" }
 }
 
 tasks.matching { it.name == "assembleDebug" }.configureEach {
