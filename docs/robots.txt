@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://msivertex.github.io/MyReckon/sitemap.xml
