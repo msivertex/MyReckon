@@ -35,8 +35,11 @@ class NetworkConnectivityMonitor(context: Context) {
             networkCapabilities: NetworkCapabilities
         ) {
             val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            val validated = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            _isOnline.value = hasInternet && validated
+            val usableTransport = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ||
+                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            _isOnline.value = (hasInternet && usableTransport) || checkCurrentlyOnline()
         }
 
         override fun onLost(network: Network) {

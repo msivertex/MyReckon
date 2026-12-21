@@ -48,3 +48,31 @@ fun handleFirestoreError(
     Log.e("FirestoreError", jsonString)
     return RuntimeException(jsonString, error)
 }
+
+/**
+ * Unwraps a structured [handleFirestoreError] JSON message (or a raw exception chain)
+ * into a concise, accurate, human-readable error description for sync/logout diagnostics.
+ */
+fun extractReadableSyncError(error: Throwable?): String {
+    if (error == null) return ""
+    val rawMessage = error.message?.trim().orEmpty()
+    if (rawMessage.startsWith("{") && rawMessage.endsWith("}")) {
+        val parsed = runCatching {
+            val json = JSONObject(rawMessage)
+            val innerError = json.optString("error", "").trim()
+            val op = json.optString("operationType", "").trim()
+            val path = json.optString("path", "").trim().takeIf { it.isNotEmpty() && it != "null" }
+            when {
+                innerError.isNotEmpty() && op.isNotEmpty() && path != null -> "$innerError ($op $path)"
+                innerError.isNotEmpty() -> innerError
+                else -> rawMessage
+            }
+        }.getOrNull()
+        if (!parsed.isNullOrBlank()) return parsed.take(240)
+    }
+    if (rawMessage.isNotBlank()) return rawMessage.take(240)
+    val causeMsg = error.cause?.message?.trim().orEmpty()
+    if (causeMsg.isNotBlank()) return causeMsg.take(240)
+    return error.javaClass.simpleName
+}
+

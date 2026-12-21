@@ -54,10 +54,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.core.GoogleAuthManager
+import com.example.core.GoogleSignInOutcome
 import com.example.core.LocalAppHaptics
 import com.example.core.LocalRuntimeEnvironment
 import com.example.core.ProvideRuntimeEnvironment
 import com.example.core.rememberAppHapticController
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -219,7 +224,20 @@ fun AmarHisabApp(
     val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val logoutGuardState by viewModel.logoutGuardState.collectAsStateWithLifecycle()
+    val logoutSyncStatusNotice by viewModel.logoutSyncStatusNotice.collectAsStateWithLifecycle()
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
+    val appScope = rememberCoroutineScope()
+    val toastContext = LocalContext.current
+
+    LaunchedEffect(logoutSyncStatusNotice) {
+        val message = logoutSyncStatusNotice
+        if (!message.isNullOrBlank()) {
+            runCatching {
+                Toast.makeText(toastContext, message, Toast.LENGTH_SHORT).show()
+            }
+            viewModel.clearLogoutSyncStatusNotice()
+        }
+    }
 
     val strings = remember(uiState.prefs.language) {
         StringsProvider.get(uiState.prefs.language)
@@ -1316,6 +1334,7 @@ fun AmarHisabApp(
                         val logoutStrings = remember(logoutLang) {
                             NotificationBatch1Strings.forLanguage(logoutLang)
                         }
+                        val isLogoutBn = logoutLang.isBangla
                         val titleText = if (logoutGuardState.isOfflineReason) {
                             logoutStrings.logoutOfflineTitle
                         } else {
@@ -1326,21 +1345,84 @@ fun AmarHisabApp(
                         } else {
                             logoutStrings.logoutSyncIncompleteBody
                         }
+                        val pendingBreakdownText = remember(logoutGuardState.pendingSummary, isLogoutBn) {
+                            logoutGuardState.pendingSummary.formatBreakdown(isBangla = isLogoutBn)
+                        }
+                        val realErrorText = logoutGuardState.retryFeedbackMessage
+                            .ifBlank { logoutGuardState.errorDetail }
+                            .trim()
+                        var isReauthenticatingForLogout by remember { mutableStateOf(false) }
                         AlertDialog(
-                            onDismissRequest = { viewModel.dismissLogoutWarning() },
+                            onDismissRequest = {
+                                if (!isReauthenticatingForLogout) viewModel.dismissLogoutWarning()
+                            },
                             modifier = Modifier.testTag("logout_sync_warning_dialog"),
                             title = { Text(text = titleText) },
-                            text = { Text(text = bodyText) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(text = bodyText)
+                                    Text(
+                                        text = pendingBreakdownText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.testTag("logout_sync_pending_summary")
+                                    )
+                                    if (realErrorText.isNotBlank()) {
+                                        Text(
+                                            text = realErrorText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.testTag("logout_sync_error_detail")
+                                        )
+                                    }
+                                }
+                            },
                             confirmButton = {
                                 Button(
-                                    onClick = { viewModel.retryLogoutAfterSync() },
+                                    enabled = !isReauthenticatingForLogout,
+                                    onClick = {
+                                        if (logoutGuardState.isAuthSessionMissing) {
+                                            isReauthenticatingForLogout = true
+                                            appScope.launch {
+                                                val outcome = GoogleAuthManager.signInWithGoogle(toastContext)
+                                                isReauthenticatingForLogout = false
+                                                when (outcome) {
+                                                    is GoogleSignInOutcome.Success -> {
+                                                        viewModel.recoverGoogleSessionAndRetryLogout(outcome.profile)
+                                                    }
+                                                    is GoogleSignInOutcome.Cancelled -> {
+                                                        viewModel.reportLogoutRetryAuthError(strings.googleSignInCancelled)
+                                                    }
+                                                    is GoogleSignInOutcome.Error -> {
+                                                        val errText = outcome.rawMessage.ifBlank {
+                                                            GoogleAuthManager.friendlyErrorMessage(
+                                                                outcome.reason,
+                                                                uiState.prefs.language
+                                                            )
+                                                        }
+                                                        viewModel.reportLogoutRetryAuthError(errText)
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            viewModel.retryLogoutAfterSync()
+                                        }
+                                    },
                                     modifier = Modifier.testTag("logout_sync_retry_button")
                                 ) {
-                                    Text(text = logoutStrings.logoutRetrySyncButton)
+                                    if (isReauthenticatingForLogout) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Text(text = logoutStrings.logoutRetrySyncButton)
+                                    }
                                 }
                             },
                             dismissButton = {
                                 TextButton(
+                                    enabled = !isReauthenticatingForLogout,
                                     onClick = { viewModel.dismissLogoutWarning() },
                                     modifier = Modifier.testTag("logout_sync_cancel_button")
                                 ) {

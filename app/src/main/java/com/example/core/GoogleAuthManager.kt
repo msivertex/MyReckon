@@ -97,7 +97,17 @@ object GoogleAuthManager {
             )
             when (val parsed = parseCredentialResponse(response)) {
                 is GoogleSignInOutcome.Success -> {
-                    val (firebaseUid, firebasePhotoUrl) = authenticateWithFirebase(context, parsed.profile.idToken)
+                    val authResult = authenticateWithFirebase(context, parsed.profile.idToken)
+                    if (authResult.isFailure) {
+                        val exc = authResult.exceptionOrNull()
+                        val rawMsg = exc?.localizedMessage?.takeIf { it.isNotBlank() }
+                            ?: "Firebase authentication failed."
+                        return GoogleSignInOutcome.Error(
+                            reason = classifyErrorReason(rawMsg, fallback = GoogleSignInErrorReason.GENERAL),
+                            rawMessage = rawMsg
+                        )
+                    }
+                    val (firebaseUid, firebasePhotoUrl) = authResult.getOrThrow()
                     val resolvedAvatar = ProfilePhotoUrlNormalizer.mergePreservingHighRes(
                         incomingUrl = parsed.profile.avatarUrl,
                         existingUrl = firebasePhotoUrl
@@ -153,12 +163,17 @@ object GoogleAuthManager {
     }
 
     /**
-     * Exchanges the Google ID token from Credential Manager for a Firebase Auth session.
-     * Never falls back to anonymous auth; if Firebase Auth is unreachable offline, returns ""
-     * so local usage continues cleanly without blocking the user.
+     * Exchanges the Google ID token from Credential Manager for a verified Firebase Auth session.
+     * Never falls back to anonymous auth and never silently succeeds with a missing UID, preventing
+     * broken Google sessions whose pending cloud sync can never complete.
      */
-    private suspend fun authenticateWithFirebase(context: Context, idToken: String): Pair<String, String> {
-        if (idToken.isBlank()) return "" to ""
+    private suspend fun authenticateWithFirebase(
+        context: Context,
+        idToken: String
+    ): Result<Pair<String, String>> {
+        if (idToken.isBlank()) {
+            return Result.failure(IllegalStateException("Google ID token is missing."))
+        }
         return try {
             if (FirebaseApp.getApps(context.applicationContext).isEmpty()) {
                 FirebaseApp.initializeApp(context.applicationContext)
@@ -166,13 +181,16 @@ object GoogleAuthManager {
             val credential = GoogleAuthProvider.getCredential(idToken, null)
             val result = Firebase.auth.signInWithCredential(credential).awaitTask()
             val uid = result.user?.uid.orEmpty()
+            if (uid.isBlank()) {
+                return Result.failure(IllegalStateException("Firebase Auth returned an empty user session."))
+            }
             val photoUrl = ProfilePhotoUrlNormalizer.toHighResUrl(result.user?.photoUrl?.toString())
-            uid to photoUrl
+            Result.success(uid to photoUrl)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Firebase Auth credential exchange deferred; continuing with local store", e)
-            "" to ""
+            Log.w(TAG, "Firebase Auth credential exchange failed", e)
+            Result.failure(e)
         }
     }
 

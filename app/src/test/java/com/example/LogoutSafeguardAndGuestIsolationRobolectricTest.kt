@@ -524,13 +524,22 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
         )
         assertTrue(awaitCondition { db.transactionDao().getAllTransactionsOnce().size == 1 })
 
-        // Attempt logout while OFFLINE -> must warn and NOT wipe!
+        // Attempt logout while OFFLINE -> must warn and NOT wipe, and show what/how many items are pending!
         vm.logOut()
 
         val warningShown = awaitCondition(timeoutMillis = 3_000L) {
             vm.logoutGuardState.value.showWarningDialog && vm.logoutGuardState.value.isOfflineReason
         }
         assertTrue("Offline logout must show safeguard warning", warningShown)
+        val offlineState = vm.logoutGuardState.value
+        assertEquals(1, offlineState.pendingSummary.accountsCount)
+        assertEquals(1, offlineState.pendingSummary.transactionsCount)
+        assertTrue(
+            "Pending breakdown must report accounts & transactions",
+            offlineState.pendingSummary.formatBreakdown(isBangla = false).contains("1 account") &&
+                offlineState.pendingSummary.formatBreakdown(isBangla = false).contains("1 transaction")
+        )
+        assertTrue("Real offline reason must be populated", offlineState.errorDetail.contains("offline", ignoreCase = true))
         assertTrue(
             "Offline logout block must also report friendly SYNC_PROBLEM warning in notifications inbox",
             awaitCondition {
@@ -552,33 +561,117 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
         assertEquals(1, db.transactionDao().getAllTransactionsOnce().size)
         assertEquals(0, gateway.pushCount.get())
 
-        // Now go online, but simulate a Firestore write failure -> still must NOT wipe!
+        // Now go online, but simulate a Firestore write failure with structured JSON error -> still must NOT wipe, and must report the real error cleanly!
         isOnline.set(true)
         gateway.failPushes.set(true)
+        gateway.failureMessage = """{"error":"PERMISSION_DENIED: Missing or insufficient permissions","operationType":"write","path":"users/uid_google_shariful"}"""
         vm.retryLogoutAfterSync()
 
         val failureWarningShown = awaitCondition(timeoutMillis = 3_000L) {
             !vm.logoutGuardState.value.isSyncingBeforeLogout &&
                 vm.logoutGuardState.value.showWarningDialog &&
-                !vm.logoutGuardState.value.isOfflineReason
+                !vm.logoutGuardState.value.isOfflineReason &&
+                vm.logoutGuardState.value.retryAttemptCount == 1
         }
         assertTrue("Failed sync before logout must warn and block wipe", failureWarningShown)
+        val failState = vm.logoutGuardState.value
+        assertTrue("Real Firestore error must be extracted cleanly", failState.errorDetail.contains("PERMISSION_DENIED"))
+        assertFalse("Raw JSON wrapper must not leak to user error text", failState.errorDetail.startsWith("{"))
+        assertTrue("Retry feedback must report failed retry with real error", failState.retryFeedbackMessage.contains("Retry #1 failed"))
         assertEquals(AuthMode.GOOGLE, prefsRepo.userPrefs.first().authMode)
         assertEquals(1, db.accountDao().getAllAccountsOnce().size)
         assertEquals(1, db.transactionDao().getAllTransactionsOnce().size)
 
-        // Now Firestore succeeds -> retry flushes and wipes local personal data cleanly!
+        // Now Firestore succeeds -> retry flushes, clears pending, reports success, and wipes local personal data cleanly!
         gateway.failPushes.set(false)
         vm.retryLogoutAfterSync()
 
         val completedAfterConfirmedSync = awaitCondition(timeoutMillis = 3_000L) {
             !vm.logoutGuardState.value.showWarningDialog &&
                 !prefsRepo.userPrefs.first().hasCompletedWelcome &&
+                !prefsRepo.userPrefs.first().firestorePendingSync &&
                 db.accountDao().getAllAccountsOnce().isEmpty()
         }
         assertTrue("Logout must proceed and wipe local data once sync is confirmed", completedAfterConfirmedSync)
+        assertNotNull("Confirmed sync retry should emit success status notice", vm.logoutSyncStatusNotice.value)
         assertEquals("Cloud must contain flushed offline transaction", 1, gateway.cloudTransactions.size)
         assertEquals("Offline Dinner", gateway.cloudTransactions.first().title)
+    }
+
+    @Test
+    fun googleLogout_whenFirebaseAuthSessionMissing_flagsSessionRecovery_andCompletesOnceRestored() = runBlocking {
+        prefsRepo.linkGoogleAccount("User One", "user.one@example.com", "")
+        val vm = createViewModel()
+        val gateway = InMemoryCloudGateway(uid = null)
+        vm.configureCentralSyncForTesting(
+            gateway = gateway,
+            connectivity = SyncConnectivityProvider { true },
+            debounceMillis = 60_000L
+        )
+
+        val accId = db.accountDao().insertAccount(
+            AccountEntity(
+                name = "Main Wallet",
+                type = AccountType.CASH,
+                balance = 450.0,
+                bankOrProvider = "Cash",
+                colorArgb = 0xFF0284C7L,
+                currencyCode = "BDT"
+            )
+        )
+        vm.addTransaction(
+            title = "Pending Lunch",
+            amount = 120.0,
+            type = TransactionType.EXPENSE,
+            category = ExpenseCategory.FOOD_DINING,
+            accountId = accId
+        )
+        assertTrue(awaitCondition { db.transactionDao().getAllTransactionsOnce().size == 1 })
+
+        // Attempt logout while Firebase Auth UID is missing -> must block without wiping and flag isAuthSessionMissing!
+        vm.logOut()
+        val sessionBlocked = awaitCondition(timeoutMillis = 3_000L) {
+            vm.logoutGuardState.value.showWarningDialog &&
+                vm.logoutGuardState.value.isAuthSessionMissing
+        }
+        assertTrue("Missing Firebase Auth session must be flagged clearly", sessionBlocked)
+        assertEquals(1, db.transactionDao().getAllTransactionsOnce().size)
+
+        // Attempting recovery with a DIFFERENT Google email must be rejected safely without wiping!
+        vm.recoverGoogleSessionAndRetryLogout(
+            GoogleAccountProfile(
+                displayName = "Other Person",
+                email = "other@example.com",
+                avatarUrl = "",
+                firebaseUid = "uid_other"
+            )
+        )
+        val mismatchReported = awaitCondition(timeoutMillis = 2_000L) {
+            vm.logoutGuardState.value.showWarningDialog &&
+                vm.logoutGuardState.value.errorDetail.contains("Different Google account", ignoreCase = true)
+        }
+        assertTrue("Wrong account recovery must be rejected without wiping local data", mismatchReported)
+        assertEquals(1, db.transactionDao().getAllTransactionsOnce().size)
+
+        // Recover with the SAME Google account session -> sync confirms, pending clears, local wiped, logout finishes!
+        gateway.uid = "uid_user_one"
+        vm.recoverGoogleSessionAndRetryLogout(
+            GoogleAccountProfile(
+                displayName = "User One",
+                email = "user.one@example.com",
+                avatarUrl = "",
+                firebaseUid = "uid_user_one"
+            )
+        )
+        val recoveredAndLoggedOut = awaitCondition(timeoutMillis = 3_000L) {
+            !vm.logoutGuardState.value.showWarningDialog &&
+                !prefsRepo.userPrefs.first().hasCompletedWelcome &&
+                !prefsRepo.userPrefs.first().firestorePendingSync &&
+                db.transactionDao().getAllTransactionsOnce().isEmpty()
+        }
+        assertTrue("Restored Google session must flush pending data and finish logout cleanly", recoveredAndLoggedOut)
+        assertEquals(1, gateway.cloudTransactions.size)
+        assertEquals("Pending Lunch", gateway.cloudTransactions.first().title)
     }
 
     @Test
@@ -719,5 +812,26 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
                 p.userName.isEmpty()
         }
         assertTrue("Switching to Offline Guest must wipe Google data and start empty", switchedToEmptyGuest)
+
+        // Logging out of Guest Mode must also wipe local Guest data and return cleanly to WelcomeScreen.
+        db.accountDao().insertAccount(
+            AccountEntity(
+                name = "Temp Guest Wallet",
+                type = AccountType.CASH,
+                balance = 250.0,
+                bankOrProvider = "Cash",
+                colorArgb = 0xFF10B981L,
+                currencyCode = "BDT"
+            )
+        )
+        vm.logOut()
+        val guestLoggedOutCleanly = awaitCondition(timeoutMillis = 3_000L) {
+            val p = prefsRepo.userPrefs.first()
+            !p.hasCompletedWelcome &&
+                p.authMode == AuthMode.GUEST &&
+                db.accountDao().getAllAccountsOnce().isEmpty() &&
+                p.userName.isEmpty()
+        }
+        assertTrue("Guest logout must wipe local session data and return to welcome", guestLoggedOutCleanly)
     }
 }

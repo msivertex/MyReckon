@@ -77,6 +77,7 @@ sealed interface BackgroundSyncEvent {
 class LogoutSyncBlockedException(
     val isOffline: Boolean,
     message: String,
+    val isAuthSessionMissing: Boolean = false,
     cause: Throwable? = null
 ) : IllegalStateException(message, cause)
 
@@ -256,7 +257,7 @@ class CentralFirestoreSyncCoordinator(
      *   pending-sync flag on disk, keeps background retries active, and returns [Result.failure]
      *   so the caller MUST NOT silently wipe local personal data.
      */
-    suspend fun flushBeforeSignOut(timeoutMillis: Long = 12_000L): Result<Unit> {
+    suspend fun flushBeforeSignOut(timeoutMillis: Long = 30_000L): Result<Unit> {
         val initialState = pendingStore.readState()
         if (!initialState.isGoogleAuthMode) {
             cancelScheduledRetries()
@@ -285,7 +286,8 @@ class CentralFirestoreSyncCoordinator(
         if (gateway.currentAuthenticatedUid() == null) {
             val err = LogoutSyncBlockedException(
                 isOffline = false,
-                message = "Google cloud session is unavailable; sync cannot be confirmed."
+                isAuthSessionMissing = true,
+                message = "Google cloud session is missing or expired. Re-authenticate with Google to complete sync."
             )
             val retryDelay = handleAttemptFailure(err)
             scheduleAttempt(delayMillis = retryDelay)
@@ -296,59 +298,93 @@ class CentralFirestoreSyncCoordinator(
 
         val outcome: Result<Unit>? = withTimeoutOrNull(timeoutMillis) {
             runMutex.withLock {
-                val state = pendingStore.readState()
-                val deletesRes = flushPendingDeletes(state.pendingDeletes)
-                if (deletesRes.isFailure) {
-                    val cause = deletesRes.exceptionOrNull()
-                    return@withLock Result.failure<Unit>(
-                        LogoutSyncBlockedException(
-                            isOffline = !connectivity.isOnlineNow(),
-                            message = cause?.localizedMessage ?: "Failed to sync pending deletions before logout.",
-                            cause = cause
-                        )
-                    )
-                }
-
-                val pushRes = gateway.pushSnapshot()
-                if (pushRes.isFailure) {
-                    val cause = pushRes.exceptionOrNull()
-                    return@withLock Result.failure<Unit>(
-                        LogoutSyncBlockedException(
-                            isOffline = !connectivity.isOnlineNow(),
-                            message = cause?.localizedMessage ?: "Failed to sync local data before logout.",
-                            cause = cause
-                        )
-                    )
-                }
-
-                val postState = pendingStore.readState()
-                if (postState.pendingDeletes.isNotEmpty()) {
-                    val lateDeleteRes = flushPendingDeletes(postState.pendingDeletes)
-                    if (lateDeleteRes.isFailure) {
-                        val cause = lateDeleteRes.exceptionOrNull()
+                // If initial sign-in reconcile never completed yet (e.g. user signed in offline),
+                // reconcile non-destructively BEFORE pushing so empty local state never overwrites cloud.
+                if (needsSignInReconcile.get()) {
+                    val stateForReconcile = pendingStore.readState()
+                    val reconcileRes = gateway.reconcileOnSignIn(stateForReconcile.pendingDeletes)
+                    if (reconcileRes.isFailure) {
+                        val cause = reconcileRes.exceptionOrNull()
+                        val readable = extractReadableSyncError(cause)
+                            .ifBlank { "Failed to finish cloud sign-in sync before logout." }
                         return@withLock Result.failure<Unit>(
                             LogoutSyncBlockedException(
                                 isOffline = !connectivity.isOnlineNow(),
-                                message = cause?.localizedMessage ?: "Pending changes remain unsynced.",
+                                message = readable,
                                 cause = cause
                             )
                         )
                     }
+                    needsSignInReconcile.set(false)
                 }
 
-                val now = clockMillis()
-                pendingStore.markSynced(now)
-                needsSignInReconcile.set(false)
-                consecutiveFailures.set(0)
-                hadActiveIssue.set(false)
-                Result.success(Unit)
+                // Loop up to 2 passes if a local mutation arrived mid-flush so pending state reliably clears.
+                var pass = 0
+                while (pass < 2) {
+                    pass++
+                    val epochBefore = mutationEpoch.get()
+                    val state = pendingStore.readState()
+
+                    val deletesRes = flushPendingDeletes(state.pendingDeletes)
+                    if (deletesRes.isFailure) {
+                        val cause = deletesRes.exceptionOrNull()
+                        val readable = extractReadableSyncError(cause)
+                            .ifBlank { "Failed to sync pending deletions before logout." }
+                        return@withLock Result.failure<Unit>(
+                            LogoutSyncBlockedException(
+                                isOffline = !connectivity.isOnlineNow(),
+                                message = readable,
+                                cause = cause
+                            )
+                        )
+                    }
+
+                    val pushRes = gateway.pushSnapshot()
+                    if (pushRes.isFailure) {
+                        val cause = pushRes.exceptionOrNull()
+                        val readable = extractReadableSyncError(cause)
+                            .ifBlank { "Failed to sync local data before logout." }
+                        return@withLock Result.failure<Unit>(
+                            LogoutSyncBlockedException(
+                                isOffline = !connectivity.isOnlineNow(),
+                                message = readable,
+                                cause = cause
+                            )
+                        )
+                    }
+
+                    val postState = pendingStore.readState()
+                    if (mutationEpoch.get() == epochBefore && postState.pendingDeletes.isEmpty()) {
+                        val now = clockMillis()
+                        val recovered = hadActiveIssue.getAndSet(false)
+                        pendingStore.markSynced(now)
+                        needsSignInReconcile.set(false)
+                        consecutiveFailures.set(0)
+                        onEvent(
+                            BackgroundSyncEvent.SyncCompleted(
+                                timestampMillis = now,
+                                recoveredFromIssue = recovered,
+                                isReconcile = false,
+                                importedCloudItems = 0
+                            )
+                        )
+                        return@withLock Result.success(Unit)
+                    }
+                }
+
+                Result.failure(
+                    LogoutSyncBlockedException(
+                        isOffline = !connectivity.isOnlineNow(),
+                        message = "New local edits arrived while syncing; please retry sync before logging out."
+                    )
+                )
             }
         }
 
         if (outcome == null) {
             val timeoutErr = LogoutSyncBlockedException(
                 isOffline = !connectivity.isOnlineNow(),
-                message = "Sync timed out before logout."
+                message = "Sync timed out while waiting for Firebase confirmation."
             )
             val retryDelay = handleAttemptFailure(timeoutErr)
             scheduleAttempt(delayMillis = retryDelay)
@@ -581,9 +617,8 @@ class CentralFirestoreSyncCoordinator(
         hadActiveIssue.set(true)
         val attempt = consecutiveFailures.incrementAndGet()
         val retryDelay = backoffForAttempt(attempt)
-        val cleanMsg = error.localizedMessage
-            ?.takeIf { it.isNotBlank() }
-            ?: error.javaClass.simpleName
+        val cleanMsg = extractReadableSyncError(error)
+            .ifBlank { error.javaClass.simpleName }
         pendingStore.recordFailure(cleanMsg)
         onEvent(
             BackgroundSyncEvent.SyncFailed(

@@ -54,7 +54,9 @@ import com.example.data.firebase.FirestorePayloadMapper
 import com.example.data.firebase.FirestorePendingStore
 import com.example.data.firebase.FirestoreReconcileMerger
 import com.example.data.firebase.FirestoreSyncGateway
+import com.example.data.firebase.PendingSyncSummary
 import com.example.data.firebase.SyncConnectivityProvider
+import com.example.data.firebase.extractReadableSyncError
 import com.example.data.local.AccountEntity
 import com.example.data.local.AppDatabase
 import com.example.data.local.CategoryBudgetEntity
@@ -276,7 +278,11 @@ data class LogoutGuardState(
     val isSyncingBeforeLogout: Boolean = false,
     val showWarningDialog: Boolean = false,
     val isOfflineReason: Boolean = false,
+    val isAuthSessionMissing: Boolean = false,
     val errorDetail: String = "",
+    val retryFeedbackMessage: String = "",
+    val retryAttemptCount: Int = 0,
+    val pendingSummary: PendingSyncSummary = PendingSyncSummary(),
     val pendingAction: LogoutSyncAction = LogoutSyncAction.LOG_OUT_TO_WELCOME
 )
 
@@ -334,6 +340,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _logoutGuardState = MutableStateFlow(LogoutGuardState())
     val logoutGuardState: StateFlow<LogoutGuardState> = _logoutGuardState.asStateFlow()
+
+    private val _logoutSyncStatusNotice = MutableStateFlow<String?>(null)
+    val logoutSyncStatusNotice: StateFlow<String?> = _logoutSyncStatusNotice.asStateFlow()
 
     private val appUpdateManager = AppUpdateManager(
         prefsStore = SharedPrefsAppUpdateStore(application)
@@ -871,7 +880,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectPresetAvatar(presetId: String) = viewModelScope.launch {
-        val currentMode = uiState.value.prefs.authMode
+        val currentMode = prefsRepo.userPrefs.first().authMode
         prefsRepo.setCustomAvatarForMode(presetId, currentMode)
         if (currentMode == AuthMode.GOOGLE) {
             scheduleCentralFirestoreSync()
@@ -879,7 +888,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resetProfileAvatar() = viewModelScope.launch {
-        val currentMode = uiState.value.prefs.authMode
+        val currentMode = prefsRepo.userPrefs.first().authMode
         val prefix = if (currentMode == AuthMode.GOOGLE) "google_avatar_" else "guest_avatar_"
         withContext(Dispatchers.IO) {
             try {
@@ -1076,28 +1085,80 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun clearLogoutSyncStatusNotice() {
+        _logoutSyncStatusNotice.value = null
+    }
+
     fun retryLogoutAfterSync() {
         val action = _logoutGuardState.value.pendingAction
-        performGuardedSignOut(action)
+        performGuardedSignOut(action = action, isRetry = true)
+    }
+
+    /**
+     * Called when Retry Sync detects a missing/expired Firebase Auth session and the user
+     * completes Google re-authentication from the logout dialog. Verifies the same account
+     * email (never mixing accounts) and immediately retries the confirmed Firebase sync + logout.
+     */
+    fun recoverGoogleSessionAndRetryLogout(profile: GoogleAccountProfile) = viewModelScope.launch {
+        val currentState = _logoutGuardState.value
+        val currentPrefs = prefsRepo.userPrefs.first()
+        val expectedEmail = currentPrefs.userEmail.trim().lowercase()
+        val incomingEmail = profile.email.trim().lowercase()
+        if (expectedEmail.isNotBlank() && incomingEmail.isNotBlank() && expectedEmail != incomingEmail) {
+            val isBn = currentPrefs.language.isBangla
+            val mismatchMsg = if (isBn) {
+                "ভিন্ন Google অ্যাকাউন্ট নির্বাচন করা হয়েছে। সিঙ্ক সম্পন্ন করতে ${currentPrefs.userEmail} দিয়ে সাইন-ইন করুন।"
+            } else {
+                "Different Google account selected. Please sign in with ${currentPrefs.userEmail} to finish syncing."
+            }
+            _logoutGuardState.value = currentState.copy(
+                isSyncingBeforeLogout = false,
+                showWarningDialog = true,
+                retryAttemptCount = currentState.retryAttemptCount + 1,
+                errorDetail = mismatchMsg,
+                retryFeedbackMessage = mismatchMsg
+            )
+            return@launch
+        }
+        performGuardedSignOut(action = currentState.pendingAction, isRetry = true)
+    }
+
+    fun reportLogoutRetryAuthError(message: String) {
+        val currentState = _logoutGuardState.value
+        if (!currentState.showWarningDialog && !currentState.isSyncingBeforeLogout) return
+        val cleanMsg = message.trim().ifBlank { "Google re-authentication did not complete." }
+        _logoutGuardState.value = currentState.copy(
+            isSyncingBeforeLogout = false,
+            showWarningDialog = true,
+            retryAttemptCount = currentState.retryAttemptCount + 1,
+            errorDetail = cleanMsg,
+            retryFeedbackMessage = cleanMsg
+        )
     }
 
     fun unlinkGoogleAccount() {
-        performGuardedSignOut(LogoutSyncAction.SWITCH_TO_GUEST)
+        performGuardedSignOut(action = LogoutSyncAction.SWITCH_TO_GUEST, isRetry = false)
     }
 
     /**
      * On Google logout:
      * 1. First flushes all pending deletes and local data/customizations to Firestore.
      * 2. Safeguard: ONLY wipes local personal data after Firebase sync is confirmed successful.
-     *    If offline or sync fails, warns the user and leaves all local data & session intact.
-     * 3. On Guest logout: returns to WelcomeScreen without invoking Firebase.
+     *    If offline or sync fails, shows what/how many items are pending + the real error,
+     *    leaves all local data & session intact, and provides a working Retry Sync action.
+     * 3. On Guest logout: wipes local session data and returns cleanly to WelcomeScreen without
+     *    invoking Firebase.
      */
     fun logOut() {
-        performGuardedSignOut(LogoutSyncAction.LOG_OUT_TO_WELCOME)
+        performGuardedSignOut(action = LogoutSyncAction.LOG_OUT_TO_WELCOME, isRetry = false)
     }
 
-    private fun performGuardedSignOut(action: LogoutSyncAction) = viewModelScope.launch {
-        if (_logoutGuardState.value.isSyncingBeforeLogout) return@launch
+    private fun performGuardedSignOut(
+        action: LogoutSyncAction,
+        isRetry: Boolean = false
+    ) = viewModelScope.launch {
+        val previousState = _logoutGuardState.value
+        if (previousState.isSyncingBeforeLogout) return@launch
 
         val currentPrefs = prefsRepo.userPrefs.first()
         if (currentPrefs.authMode != AuthMode.GOOGLE) {
@@ -1107,7 +1168,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 driveAutoSyncDebounceJob = null
                 centralSyncCoordinator.cancelForSignOut()
                 clearBackgroundTaskAlert(BG_TASK_FIRESTORE_SYNC_ID)
-                prefsRepo.logOut()
+                wipeLocalPersonalData(returnToWelcome = true)
                 _driveSyncState.value = DriveSyncUiState(status = DriveSyncStatus.SIGNED_OUT)
                 _showSettingsScreen.value = false
                 _showAccountsScreen.value = false
@@ -1115,25 +1176,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@launch
         }
 
+        val initialSummary = FirestoreFinanceRepository.computePendingSyncSummary(db, currentPrefs)
+        val nextAttemptCount = if (isRetry) previousState.retryAttemptCount + 1 else 0
+
         _logoutGuardState.value = LogoutGuardState(
             isSyncingBeforeLogout = true,
             showWarningDialog = false,
+            retryAttemptCount = nextAttemptCount,
+            pendingSummary = initialSummary,
             pendingAction = action
         )
 
-        val flushResult = centralSyncCoordinator.flushBeforeSignOut(timeoutMillis = 12_000L)
+        val flushResult = centralSyncCoordinator.flushBeforeSignOut(timeoutMillis = 30_000L)
         if (flushResult.isFailure) {
             val err = flushResult.exceptionOrNull()
-            val isOffline = (err as? com.example.data.firebase.LogoutSyncBlockedException)?.isOffline == true
-            val detail = err?.localizedMessage?.takeIf { it.isNotBlank() } ?: "Cloud sync pending"
+            val blocked = err as? com.example.data.firebase.LogoutSyncBlockedException
+            val isOffline = blocked?.isOffline == true
+            val isAuthMissing = blocked?.isAuthSessionMissing == true
+            val detail = extractReadableSyncError(err)
+                .ifBlank { "Cloud sync could not be confirmed." }
+            val latestPrefs = runCatching { prefsRepo.userPrefs.first() }.getOrDefault(currentPrefs)
+            val updatedSummary = FirestoreFinanceRepository.computePendingSyncSummary(db, latestPrefs)
+            val isBn = latestPrefs.language.isBangla
+            val retryFeedback = if (isRetry) {
+                if (isBn) {
+                    "পুনরায় চেষ্টা (#$nextAttemptCount) ব্যর্থ: $detail"
+                } else {
+                    "Retry #$nextAttemptCount failed: $detail"
+                }
+            } else {
+                ""
+            }
             _logoutGuardState.value = LogoutGuardState(
                 isSyncingBeforeLogout = false,
                 showWarningDialog = true,
                 isOfflineReason = isOffline,
+                isAuthSessionMissing = isAuthMissing,
                 errorDetail = detail,
+                retryFeedbackMessage = retryFeedback,
+                retryAttemptCount = nextAttemptCount,
+                pendingSummary = updatedSummary,
                 pendingAction = action
             )
-            if (currentPrefs.notifSyncProblemEnabled) {
+            if (latestPrefs.notifSyncProblemEnabled) {
                 publishBackgroundTaskAlert(
                     BackgroundTaskAlertRecord(
                         id = BG_TASK_FIRESTORE_SYNC_ID,
@@ -1152,6 +1237,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         // Confirmed synced to Firestore! Now safely revoke auth and wipe personal local data from phone.
+        val isBn = currentPrefs.language.isBangla
+        _logoutSyncStatusNotice.value = if (isBn) {
+            "সিঙ্ক সম্পন্ন হয়েছে। নিরাপদে লগআউট সম্পন্ন হয়েছে।"
+        } else {
+            "Sync confirmed. Signed out safely."
+        }
         _logoutGuardState.value = LogoutGuardState()
         driveAutoSyncDebounceJob?.cancel()
         driveAutoSyncDebounceJob = null
@@ -1200,6 +1291,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _pendingDashboardLayout.value = null
             _dismissedAlertSignatures.value = emptySet()
             _backgroundTaskAlerts.value = emptyMap()
+            _selectedTab.value = AppTab.HOME
+            _showLiveMarketScreen.value = false
+            _insightFilter.value = InsightTimeFilter.THIS_MONTH
+            _insightMonthOffset.value = 0
+            _receiptState.value = ReceiptScanUiState.Idle
+            _searchAiState.value = SearchAiUiState.Idle
+            _voiceState.value = VoiceParseUiState.Idle
+            _ttsState.value = TtsUiState.Idle
+            _backupStatus.value = null
         } finally {
             isDriveRestoreInProgress = false
         }
