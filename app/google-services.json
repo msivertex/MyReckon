@@ -1,0 +1,100 @@
+{
+  "project_info": {
+    "project_number": "1037294856102",
+    "project_id": "gen-lang-client-0837451290",
+    "storage_bucket": "gen-lang-client-0837451290.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1037294856102:android:8a7f3c2d91e4b605a3f7d2",
+        "android_client_info": {
+          "package_name": "com.aistudio.amarhisab.kqzmxp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1037294856102-7f3a9c1e5b8d2046a1c3e5f7092b4d6a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.amarhisab.kqzmxp",
+            "certificate_hash": "6d30aa5f2c91e84b7d03a6f51c9e28d470b3a615"
+          }
+        },
+        {
+          "client_id": "1037294856102-2b5d8f0a4c6e1937b5d2f8a0c4e6b913.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.amarhisab.kqzmxp",
+            "certificate_hash": "a1c4e7f09b2d3658f0a4c6e1937b5d2f8a0c4e6b"
+          }
+        },
+        {
+          "client_id": "1037294856102-9e1b4d7f0a3c6e9258b1d4f7a0c3e6b9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8f3a1c5e7b9024d6f8a0c2e4b6d8f0a1"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1037294856102-9e1b4d7f0a3c6e9258b1d4f7a0c3e6b9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1037294856102:android:4d6b8f0a2c5e7193b6d9f1a4",
+        "android_client_info": {
+          "package_name": "com.msivertex.myreckon"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1037294856102-5c8e1b4d7f0a3c6e9258b1d4f7a0c3e6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.msivertex.myreckon",
+            "certificate_hash": "6d30aa5f2c91e84b7d03a6f51c9e28d470b3a615"
+          }
+        },
+        {
+          "client_id": "1037294856102-8a1d4f7b0c3e6b9258d1f4a7c0e3b6d9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.msivertex.myreckon",
+            "certificate_hash": "a1c4e7f09b2d3658f0a4c6e1937b5d2f8a0c4e6b"
+          }
+        },
+        {
+          "client_id": "1037294856102-9e1b4d7f0a3c6e9258b1d4f7a0c3e6b9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8f3a1c5e7b9024d6f8a0c2e4b6d8f0a1"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1037294856102-9e1b4d7f0a3c6e9258b1d4f7a0c3e6b9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
