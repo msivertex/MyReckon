@@ -50,6 +50,7 @@ object NotificationBatch1Triggers {
     private const val KEY_DEDUP_PREFIX = "dedup_"
     private const val KEY_SCHEDULED_RECURRING_BILL_IDS = "scheduled_recurring_bill_ids"
     private const val KEY_SYNC_PROBLEM_LAST_AT = "sync_problem_last_notified_at"
+    private const val KEY_SYNC_PROBLEM_LAST_DETAIL = "sync_problem_last_detail"
 
     const val ACTION_RECURRING_BILL_REMINDER = "com.example.action.RECURRING_BILL_REMINDER"
     const val EXTRA_RECURRING_BILL_ID = "extra_recurring_bill_id"
@@ -440,24 +441,36 @@ object NotificationBatch1Triggers {
     }
 
     /**
-     * Serial 15: Posts a simple, non-technical, provider-free Sync Problem notification ONLY on
-     * genuine sync failure, throttled sensibly so retries never spam the user.
+     * Serial 15: Posts a localized Sync Problem notification ONLY on genuine sync failure,
+     * including the exact error code/reason (and failing collection/item when known) so users
+     * can see why sync failed, throttled sensibly for identical errors so retries never spam.
      */
     fun postSyncProblemNotificationIfNeeded(
         context: Context,
         prefs: UserPrefs,
         nowMillis: Long = System.currentTimeMillis(),
         deviceLocale: Locale = Locale.getDefault(),
-        throttleMillis: Long = SYNC_PROBLEM_THROTTLE_MILLIS
+        throttleMillis: Long = SYNC_PROBLEM_THROTTLE_MILLIS,
+        errorDetail: String? = null
     ): NotificationLogItem? {
         if (!prefs.notifSyncProblemEnabled) return null
 
+        val cleanDetail = errorDetail?.trim().orEmpty().take(240)
         val store = context.getSharedPreferences(PREFS_SCHEDULER, Context.MODE_PRIVATE)
         val lastNotifiedAt = store.getLong(KEY_SYNC_PROBLEM_LAST_AT, 0L)
-        if (lastNotifiedAt > 0L && nowMillis >= lastNotifiedAt && (nowMillis - lastNotifiedAt) < throttleMillis) {
+        val lastDetail = store.getString(KEY_SYNC_PROBLEM_LAST_DETAIL, "").orEmpty()
+        val detailChanged = cleanDetail.isNotBlank() && cleanDetail != lastDetail
+        if (!detailChanged &&
+            lastNotifiedAt > 0L &&
+            nowMillis >= lastNotifiedAt &&
+            (nowMillis - lastNotifiedAt) < throttleMillis
+        ) {
             return null
         }
-        store.edit().putLong(KEY_SYNC_PROBLEM_LAST_AT, nowMillis).apply()
+        store.edit()
+            .putLong(KEY_SYNC_PROBLEM_LAST_AT, nowMillis)
+            .putString(KEY_SYNC_PROBLEM_LAST_DETAIL, cleanDetail)
+            .apply()
 
         val resolvedLang = NotificationBatch1Strings.resolveLanguage(
             appLanguage = prefs.language,
@@ -465,20 +478,25 @@ object NotificationBatch1Triggers {
             deviceLocale = deviceLocale
         )
         val b1 = NotificationBatch1Strings.forLanguage(resolvedLang)
+        val body = if (cleanDetail.isNotBlank()) {
+            "${b1.syncProblemNotifBody}\n$cleanDetail"
+        } else {
+            b1.syncProblemNotifBody
+        }
         AmarHisabNotificationManager.ensureChannels(context, resolvedLang)
         AmarHisabNotificationManager.postSystemNotification(
             context = context,
             notificationId = NOTIF_ID_SYNC_PROBLEM,
             channelId = AmarHisabNotificationManager.CHANNEL_SYNC_ALERTS,
             title = b1.syncProblemNotifTitle,
-            body = b1.syncProblemNotifBody,
+            body = body,
             route = NotificationActionRoute.OPEN_SYNC_RETRY,
             avatarUrl = prefs.effectiveAvatarUrl
         )
         return NotificationLogItem(
             id = "sync_problem_alert",
             title = b1.syncProblemNotifTitle,
-            body = b1.syncProblemNotifBody,
+            body = body,
             category = NotificationCategory.SYNC_PROBLEM,
             route = NotificationActionRoute.OPEN_SYNC_RETRY,
             timestampMillis = nowMillis,
@@ -494,6 +512,7 @@ object NotificationBatch1Triggers {
         context.getSharedPreferences(PREFS_SCHEDULER, Context.MODE_PRIVATE)
             .edit()
             .remove(KEY_SYNC_PROBLEM_LAST_AT)
+            .remove(KEY_SYNC_PROBLEM_LAST_DETAIL)
             .apply()
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_ID_SYNC_PROBLEM) }
     }

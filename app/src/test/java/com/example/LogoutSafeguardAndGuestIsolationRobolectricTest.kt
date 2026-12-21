@@ -17,11 +17,14 @@ import com.example.data.firebase.FirestoreManagedCategoryRecord
 import com.example.data.firebase.FirestorePayloadMapper
 import com.example.data.firebase.FirestoreReconcileMerger
 import com.example.data.firebase.FirestoreSavingsGoalRecord
+import com.example.data.firebase.FirestoreSyncFailureItem
 import com.example.data.firebase.FirestoreSyncGateway
 import com.example.data.firebase.FirestoreTransactionRecord
 import com.example.data.firebase.FirestoreUserProfile
 import com.example.data.firebase.LocalCentralStoreSnapshot
+import com.example.data.firebase.OperationType
 import com.example.data.firebase.SyncConnectivityProvider
+import com.example.data.firebase.handleFirestoreError
 import com.example.data.local.AccountEntity
 import com.example.data.local.AppDatabase
 import com.example.data.local.LoanEntity
@@ -833,5 +836,109 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
                 p.userName.isEmpty()
         }
         assertTrue("Guest logout must wipe local session data and return to welcome", guestLoggedOutCleanly)
+    }
+
+    @Test
+    fun syncFailureWithCollectionItemAttribution_surfacesInLogoutAndSyncStatusDialog_andRecoversOnRetry() = runBlocking {
+        prefsRepo.linkGoogleAccount("Account Owner", "owner@example.com", "")
+        val vm = createViewModel()
+        val failWithPerItemError = AtomicBoolean(true)
+        val baseGateway = InMemoryCloudGateway(uid = "uid_owner")
+        val itemError = handleFirestoreError(
+            error = RuntimeException("PERMISSION_DENIED: Missing or insufficient permissions"),
+            operationType = OperationType.WRITE,
+            path = "users/uid_owner/transactions/tx_1",
+            collectionName = "transactions",
+            itemLabel = "Coffee Shop",
+            failedItems = listOf(
+                FirestoreSyncFailureItem(
+                    collection = "transactions",
+                    docId = "tx_1",
+                    itemLabel = "Coffee Shop",
+                    errorCode = "PERMISSION_DENIED",
+                    reason = "Missing or insufficient permissions"
+                )
+            )
+        )
+        val wrappingGateway = object : FirestoreSyncGateway {
+            override fun currentAuthenticatedUid(): String? = baseGateway.currentAuthenticatedUid()
+            override suspend fun pushSnapshot(): Result<Unit> {
+                return if (failWithPerItemError.get()) {
+                    Result.failure(itemError)
+                } else {
+                    baseGateway.pushSnapshot()
+                }
+            }
+            override suspend fun deleteDocumentByPathKey(docPathKey: String): Result<Unit> =
+                baseGateway.deleteDocumentByPathKey(docPathKey)
+            override suspend fun reconcileOnSignIn(pendingDeleteKeys: Set<String>): Result<Int> =
+                baseGateway.reconcileOnSignIn(pendingDeleteKeys)
+        }
+        vm.configureCentralSyncForTesting(
+            gateway = wrappingGateway,
+            connectivity = SyncConnectivityProvider { true },
+            debounceMillis = 60_000L,
+            retryBackoffScheduleMillis = listOf(10_000L)
+        )
+
+        val accId = db.accountDao().insertAccount(
+            AccountEntity(
+                name = "Primary Bank",
+                type = AccountType.DEBIT_BANK,
+                balance = 10_000.0,
+                bankOrProvider = "Bank",
+                colorArgb = 0xFF0284C7L,
+                currencyCode = "BDT"
+            )
+        )
+        vm.addTransaction(
+            title = "Coffee Shop",
+            amount = 350.0,
+            type = TransactionType.EXPENSE,
+            category = ExpenseCategory.FOOD_DINING,
+            accountId = accId
+        )
+        assertTrue(awaitCondition { db.transactionDao().getAllTransactionsOnce().size == 1 })
+
+        // Attempt logout -> must block and expose exact errorCode and failing collection/item
+        vm.logOut()
+        val blockedWithItem = awaitCondition(timeoutMillis = 3_000L) {
+            vm.logoutGuardState.value.showWarningDialog &&
+                vm.logoutGuardState.value.errorCode == "PERMISSION_DENIED" &&
+                vm.logoutGuardState.value.failedItems.any { it.contains("transactions/tx_1 (Coffee Shop)") }
+        }
+        assertTrue("Logout warning must surface exact errorCode and failing collection/item", blockedWithItem)
+        assertEquals(1, db.transactionDao().getAllTransactionsOnce().size)
+
+        // Opening Sync Status dialog must also show the exact failing item and allow manual Retry Sync to succeed
+        vm.dismissLogoutWarning()
+        vm.openSyncStatusDialog()
+        val dialogOpenedWithError = awaitCondition(timeoutMillis = 2_000L) {
+            vm.syncStatusDialogState.value.visible &&
+                vm.syncStatusDialogState.value.errorCode == "PERMISSION_DENIED" &&
+                vm.syncStatusDialogState.value.failedItems.any { it.contains("transactions/tx_1 (Coffee Shop)") }
+        }
+        assertTrue("Sync Status dialog must show exact failing collection/item", dialogOpenedWithError)
+
+        // Fix the failure and tap Retry Sync in Sync Status dialog -> confirms sync and clears pending flag
+        failWithPerItemError.set(false)
+        vm.retrySyncFromDialog()
+        val syncDialogSucceeded = awaitCondition(timeoutMillis = 3_000L) {
+            vm.syncStatusDialogState.value.syncSucceeded &&
+                !prefsRepo.userPrefs.first().firestorePendingSync
+        }
+        assertTrue("Retry Sync from dialog must confirm sync and clear pending flag", syncDialogSucceeded)
+        vm.dismissSyncStatusDialog()
+
+        // Now logout succeeds cleanly, wipes local personal data, and preserves cloud snapshot
+        vm.logOut()
+        val loggedOutCleanly = awaitCondition(timeoutMillis = 3_000L) {
+            !prefsRepo.userPrefs.first().hasCompletedWelcome &&
+                db.accountDao().getAllAccountsOnce().isEmpty() &&
+                db.transactionDao().getAllTransactionsOnce().isEmpty()
+        }
+        assertTrue("Logout must proceed cleanly after confirmed sync", loggedOutCleanly)
+        assertEquals(1, baseGateway.cloudTransactions.size)
+        assertEquals("Coffee Shop", baseGateway.cloudTransactions.first().title)
     }
 }

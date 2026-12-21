@@ -651,13 +651,15 @@ object AmarHisabNotificationManager {
         prefs: UserPrefs,
         nowMillis: Long = System.currentTimeMillis(),
         deviceLocale: Locale = Locale.getDefault(),
-        throttleMillis: Long = NotificationBatch1Triggers.SYNC_PROBLEM_THROTTLE_MILLIS
+        throttleMillis: Long = NotificationBatch1Triggers.SYNC_PROBLEM_THROTTLE_MILLIS,
+        errorDetail: String? = null
     ): NotificationLogItem? = NotificationBatch1Triggers.postSyncProblemNotificationIfNeeded(
         context = context,
         prefs = prefs,
         nowMillis = nowMillis,
         deviceLocale = deviceLocale,
-        throttleMillis = throttleMillis
+        throttleMillis = throttleMillis,
+        errorDetail = errorDetail
     )
 
     fun clearSyncProblemState(context: Context) {

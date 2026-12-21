@@ -224,6 +224,7 @@ fun AmarHisabApp(
     val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val logoutGuardState by viewModel.logoutGuardState.collectAsStateWithLifecycle()
+    val syncStatusDialogState by viewModel.syncStatusDialogState.collectAsStateWithLifecycle()
     val logoutSyncStatusNotice by viewModel.logoutSyncStatusNotice.collectAsStateWithLifecycle()
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
     val appScope = rememberCoroutineScope()
@@ -289,9 +290,7 @@ fun AmarHisabApp(
                 viewModel.openSettingsScreen()
             }
             NotificationActionRoute.OPEN_SYNC_RETRY -> {
-                viewModel.retryBackgroundSyncNow()
-                requestedSettingsSyncPage = true
-                viewModel.openSettingsScreen()
+                viewModel.openSyncStatusDialog()
             }
             NotificationActionRoute.OPEN_ACTIVITY -> {
                 viewModel.selectTab(AppTab.ACTIVITY)
@@ -1304,6 +1303,10 @@ fun AmarHisabApp(
                         val logoutStrings = remember(logoutLang) {
                             NotificationBatch1Strings.forLanguage(logoutLang)
                         }
+                        val isLogoutBn = logoutLang.isBangla
+                        val pendingBreakdownText = remember(logoutGuardState.pendingSummary, isLogoutBn) {
+                            logoutGuardState.pendingSummary.formatBreakdown(isBangla = isLogoutBn)
+                        }
                         AlertDialog(
                             onDismissRequest = {},
                             modifier = Modifier.testTag("logout_sync_progress_dialog"),
@@ -1311,15 +1314,35 @@ fun AmarHisabApp(
                                 Text(text = logoutStrings.logoutSyncingTitle)
                             },
                             text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        strokeWidth = 2.5.dp
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(22.dp),
+                                            strokeWidth = 2.5.dp
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = logoutGuardState.progressMessage
+                                                    .ifBlank { logoutStrings.logoutSyncingBody },
+                                                modifier = Modifier.testTag("logout_sync_progress_stage")
+                                            )
+                                            if (logoutGuardState.maxAttempts > 1) {
+                                                Text(
+                                                    text = "Attempt ${logoutGuardState.currentAttempt}/${logoutGuardState.maxAttempts}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = pendingBreakdownText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Text(text = logoutStrings.logoutSyncingBody)
                                 }
                             },
                             confirmButton = {}
@@ -1351,6 +1374,7 @@ fun AmarHisabApp(
                         val realErrorText = logoutGuardState.retryFeedbackMessage
                             .ifBlank { logoutGuardState.errorDetail }
                             .trim()
+                        val failedItems = logoutGuardState.failedItems
                         var isReauthenticatingForLogout by remember { mutableStateOf(false) }
                         AlertDialog(
                             onDismissRequest = {
@@ -1367,11 +1391,34 @@ fun AmarHisabApp(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.testTag("logout_sync_pending_summary")
                                     )
-                                    if (realErrorText.isNotBlank()) {
+                                    if (failedItems.isNotEmpty()) {
+                                        val visibleItems = failedItems.take(4)
+                                        val remaining = failedItems.size - visibleItems.size
+                                        val failedText = buildString {
+                                            append(visibleItems.joinToString("\n") { "• $it" })
+                                            if (remaining > 0) {
+                                                append("\n(+$remaining more failed)")
+                                            }
+                                        }
+                                        Text(
+                                            text = failedText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.testTag("logout_sync_failed_items")
+                                        )
+                                    } else if (realErrorText.isNotBlank()) {
                                         Text(
                                             text = realErrorText,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.testTag("logout_sync_error_detail")
+                                        )
+                                    }
+                                    if (failedItems.isNotEmpty() && logoutGuardState.retryFeedbackMessage.isNotBlank()) {
+                                        Text(
+                                            text = logoutGuardState.retryFeedbackMessage,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.testTag("logout_sync_error_detail")
                                         )
                                     }
@@ -1427,6 +1474,171 @@ fun AmarHisabApp(
                                     modifier = Modifier.testTag("logout_sync_cancel_button")
                                 ) {
                                     Text(text = logoutStrings.logoutCancelButton)
+                                }
+                            }
+                        )
+                    } else if (syncStatusDialogState.visible) {
+                        val syncLang = remember(uiState.prefs.language, uiState.prefs.hasExplicitLanguage) {
+                            NotificationBatch1Strings.resolveLanguage(
+                                appLanguage = uiState.prefs.language,
+                                hasExplicitAppLanguage = uiState.prefs.hasExplicitLanguage
+                            )
+                        }
+                        val syncStrings = remember(syncLang) {
+                            NotificationBatch1Strings.forLanguage(syncLang)
+                        }
+                        val isSyncBn = syncLang.isBangla
+                        val pendingBreakdownText = remember(syncStatusDialogState.pendingSummary, isSyncBn) {
+                            syncStatusDialogState.pendingSummary.formatBreakdown(isBangla = isSyncBn)
+                        }
+                        var isReauthenticatingForSync by remember { mutableStateOf(false) }
+                        AlertDialog(
+                            onDismissRequest = {
+                                if (!syncStatusDialogState.isSyncing && !isReauthenticatingForSync) {
+                                    viewModel.dismissSyncStatusDialog()
+                                }
+                            },
+                            modifier = Modifier.testTag("sync_status_dialog"),
+                            title = {
+                                Text(
+                                    text = when {
+                                        syncStatusDialogState.isSyncing -> syncStrings.logoutSyncingTitle
+                                        syncStatusDialogState.syncSucceeded ->
+                                            if (isSyncBn) "ক্লাউড সিঙ্ক সম্পন্ন" else "Cloud Sync Complete"
+                                        else -> syncStrings.syncProblemNotifTitle
+                                    }
+                                )
+                            },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (syncStatusDialogState.isSyncing) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(22.dp),
+                                                strokeWidth = 2.5.dp
+                                            )
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = syncStatusDialogState.progressMessage
+                                                        .ifBlank { syncStrings.logoutSyncingBody },
+                                                    modifier = Modifier.testTag("sync_status_progress_stage")
+                                                )
+                                                if (syncStatusDialogState.maxAttempts > 1) {
+                                                    Text(
+                                                        text = "Attempt ${syncStatusDialogState.currentAttempt}/${syncStatusDialogState.maxAttempts}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    } else if (syncStatusDialogState.syncSucceeded) {
+                                        Text(
+                                            text = if (isSyncBn) {
+                                                "আপনার সব ডেটা ক্লাউডে নিরাপদে সিঙ্ক হয়েছে।"
+                                            } else {
+                                                "All your data is confirmed synced to the cloud."
+                                            },
+                                            modifier = Modifier.testTag("sync_status_success_text")
+                                        )
+                                    } else {
+                                        Text(text = syncStrings.syncProblemNotifBody)
+                                        Text(
+                                            text = pendingBreakdownText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.testTag("sync_status_pending_summary")
+                                        )
+                                        if (syncStatusDialogState.failedItems.isNotEmpty()) {
+                                            val visibleItems = syncStatusDialogState.failedItems.take(4)
+                                            val remaining = syncStatusDialogState.failedItems.size - visibleItems.size
+                                            val failedText = buildString {
+                                                append(visibleItems.joinToString("\n") { "• $it" })
+                                                if (remaining > 0) {
+                                                    append("\n(+$remaining more failed)")
+                                                }
+                                            }
+                                            Text(
+                                                text = failedText,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.testTag("sync_status_failed_items")
+                                            )
+                                        } else if (syncStatusDialogState.errorDetail.isNotBlank()) {
+                                            Text(
+                                                text = syncStatusDialogState.errorDetail,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.testTag("sync_status_error_detail")
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                if (!syncStatusDialogState.isSyncing && !syncStatusDialogState.syncSucceeded) {
+                                    Button(
+                                        enabled = !isReauthenticatingForSync,
+                                        onClick = {
+                                            if (syncStatusDialogState.isAuthSessionMissing) {
+                                                isReauthenticatingForSync = true
+                                                appScope.launch {
+                                                    val outcome = GoogleAuthManager.signInWithGoogle(toastContext)
+                                                    isReauthenticatingForSync = false
+                                                    when (outcome) {
+                                                        is GoogleSignInOutcome.Success -> {
+                                                            viewModel.recoverGoogleSessionAndRetrySyncDialog(outcome.profile)
+                                                        }
+                                                        is GoogleSignInOutcome.Cancelled -> {
+                                                            viewModel.reportSyncDialogAuthError(strings.googleSignInCancelled)
+                                                        }
+                                                        is GoogleSignInOutcome.Error -> {
+                                                            val errText = outcome.rawMessage.ifBlank {
+                                                                GoogleAuthManager.friendlyErrorMessage(
+                                                                    outcome.reason,
+                                                                    uiState.prefs.language
+                                                                )
+                                                            }
+                                                            viewModel.reportSyncDialogAuthError(errText)
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                viewModel.retrySyncFromDialog()
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("sync_status_retry_button")
+                                    ) {
+                                        if (isReauthenticatingForSync) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        } else {
+                                            Text(text = syncStrings.logoutRetrySyncButton)
+                                        }
+                                    }
+                                } else if (syncStatusDialogState.syncSucceeded) {
+                                    Button(
+                                        onClick = { viewModel.dismissSyncStatusDialog() },
+                                        modifier = Modifier.testTag("sync_status_done_button")
+                                    ) {
+                                        Text(text = if (isSyncBn) "ঠিক আছে" else "Done")
+                                    }
+                                }
+                            },
+                            dismissButton = {
+                                if (!syncStatusDialogState.isSyncing && !syncStatusDialogState.syncSucceeded) {
+                                    TextButton(
+                                        enabled = !isReauthenticatingForSync,
+                                        onClick = { viewModel.dismissSyncStatusDialog() },
+                                        modifier = Modifier.testTag("sync_status_close_button")
+                                    ) {
+                                        Text(text = syncStrings.logoutCancelButton)
+                                    }
                                 }
                             }
                         )

@@ -387,6 +387,24 @@ object FirestorePayloadMapper {
         )
     }
 
+    val ALLOWED_PROFILE_KEYS: Set<String> = setOf(
+        "userId", "displayName", "userCountryCode", "mainCurrencyCode",
+        "secondaryCurrencyCode", "monthlyBudget", "monthlyBudgetsByCurrency",
+        "accountOrder", "categoryOrderExpense", "categoryOrderIncome",
+        "categoryOrderTransfer", "categorySortMode", "deletedCategoryIds",
+        "homeSectionOrder", "hiddenHomeSections", "homeLayoutStyle",
+        "languageCode", "themeMode", "colourTheme", "customThemeColorArgb",
+        "customAvatarId", "hideBalances", "enableSubcategories",
+        "autoOpenKeypad", "defaultAccountId", "startOfWeek",
+        "hapticFeedbackEnabled", "notifBudgetAlerts", "notifCreditAlerts",
+        "notifLoanReminders", "notifDailyReminderEnabled",
+        "notifDailyReminderHour", "notifDailyReminderMinute",
+        "voiceAlertEnabled", "voiceAlertHonorific",
+        "notifLoanDayBeforeEnabled", "notifLoanReminderHour",
+        "notifLoanReminderMinute", "notifHighSpendAlertEnabled",
+        "notifDailySpendLimit", "createdAt", "updatedAt"
+    )
+
     fun profileCreateMap(uid: String, prefs: UserPrefs): Map<String, Any> = buildMap {
         put("userId", uid)
         putAll(profileSharedFields(prefs))
@@ -394,8 +412,17 @@ object FirestorePayloadMapper {
         put("updatedAt", FieldValue.serverTimestamp())
     }
 
-    fun profileUpdateMap(prefs: UserPrefs): Map<String, Any> = buildMap {
+    fun profileUpdateMap(
+        prefs: UserPrefs,
+        existingDoc: DocumentSnapshot? = null
+    ): Map<String, Any> = buildMap {
         putAll(profileSharedFields(prefs))
+        // Strip any unrecognized legacy fields on /users/{uid} in place so hasOnly(...) never blocks updates.
+        existingDoc?.data?.keys?.forEach { key ->
+            if (key !in ALLOWED_PROFILE_KEYS) {
+                put(key, FieldValue.delete())
+            }
+        }
         put("updatedAt", FieldValue.serverTimestamp())
     }
 
@@ -440,9 +467,13 @@ object FirestorePayloadMapper {
 
     fun managedCategoryUpdateMap(
         item: ManagedCategoryItem,
-        resolvedSortOrder: Int = item.sortOrder.takeIf { it in 0 until Int.MAX_VALUE } ?: 0
+        resolvedSortOrder: Int = item.sortOrder.takeIf { it in 0 until Int.MAX_VALUE } ?: 0,
+        existingDoc: DocumentSnapshot? = null
     ): Map<String, Any> = buildMap {
         putAll(managedCategorySharedFields(item, resolvedSortOrder))
+        if (item.legacyCategory == null && existingDoc?.contains("legacyCategory") == true) {
+            put("legacyCategory", FieldValue.delete())
+        }
         put("updatedAt", FieldValue.serverTimestamp())
     }
 
@@ -546,20 +577,28 @@ object FirestorePayloadMapper {
         "updatedAt" to FieldValue.serverTimestamp()
     ).filterValues { it != null }.mapValues { it.value!! }
 
-    fun transactionUpdateMap(entity: TransactionEntity): Map<String, Any> = mapOf<String, Any?>(
-        "localId" to entity.id.coerceAtLeast(1L),
-        "title" to entity.title.trim().ifBlank { "Transaction" }.take(160),
-        "amount" to safePositiveDouble(entity.amount),
-        "type" to entity.type.name,
-        "category" to entity.category.name.take(60),
-        "subcategory" to entity.subcategory.trim().take(80),
-        "accountLocalId" to entity.accountId.coerceAtLeast(1L),
-        "toAccountLocalId" to entity.toAccountId?.takeIf { it >= 1L },
-        "note" to preserveMetadataTagsWithinLimit(entity.note, 500),
-        "currencyCode" to safeCurrencyCode(entity.currencyCode),
-        "timestampMillis" to entity.timestamp.coerceAtLeast(0L),
-        "updatedAt" to FieldValue.serverTimestamp()
-    ).filterValues { it != null }.mapValues { it.value!! }
+    fun transactionUpdateMap(
+        entity: TransactionEntity,
+        existingDoc: DocumentSnapshot? = null
+    ): Map<String, Any> = buildMap {
+        put("localId", entity.id.coerceAtLeast(1L))
+        put("title", entity.title.trim().ifBlank { "Transaction" }.take(160))
+        put("amount", safePositiveDouble(entity.amount))
+        put("type", entity.type.name)
+        put("category", entity.category.name.take(60))
+        put("subcategory", entity.subcategory.trim().take(80))
+        put("accountLocalId", entity.accountId.coerceAtLeast(1L))
+        val toAcc = entity.toAccountId?.takeIf { it >= 1L }
+        if (toAcc != null) {
+            put("toAccountLocalId", toAcc)
+        } else if (existingDoc?.contains("toAccountLocalId") == true) {
+            put("toAccountLocalId", FieldValue.delete())
+        }
+        put("note", preserveMetadataTagsWithinLimit(entity.note, 500))
+        put("currencyCode", safeCurrencyCode(entity.currencyCode))
+        put("timestampMillis", entity.timestamp.coerceAtLeast(0L))
+        put("updatedAt", FieldValue.serverTimestamp())
+    }
 
     fun goalCreateMap(uid: String, entity: SavingsGoalEntity): Map<String, Any> = mapOf<String, Any?>(
         "userId" to uid,
@@ -575,17 +614,25 @@ object FirestorePayloadMapper {
         "updatedAt" to FieldValue.serverTimestamp()
     ).filterValues { it != null }.mapValues { it.value!! }
 
-    fun goalUpdateMap(entity: SavingsGoalEntity): Map<String, Any> = mapOf<String, Any?>(
-        "localId" to entity.id.coerceAtLeast(1L),
-        "name" to entity.name.trim().ifBlank { "Goal" }.take(120),
-        "targetAmount" to safePositiveDouble(entity.targetAmount),
-        "savedAmount" to safeNonNegativeDouble(entity.savedAmount),
-        "dueDateMillis" to entity.dueDateMillis?.takeIf { it >= 0L },
-        "colorArgb" to entity.colorArgb,
-        "currencyCode" to safeCurrencyCode(entity.currencyCode),
-        "localCreatedAtMillis" to entity.createdAt.coerceAtLeast(0L),
-        "updatedAt" to FieldValue.serverTimestamp()
-    ).filterValues { it != null }.mapValues { it.value!! }
+    fun goalUpdateMap(
+        entity: SavingsGoalEntity,
+        existingDoc: DocumentSnapshot? = null
+    ): Map<String, Any> = buildMap {
+        put("localId", entity.id.coerceAtLeast(1L))
+        put("name", entity.name.trim().ifBlank { "Goal" }.take(120))
+        put("targetAmount", safePositiveDouble(entity.targetAmount))
+        put("savedAmount", safeNonNegativeDouble(entity.savedAmount))
+        val due = entity.dueDateMillis?.takeIf { it >= 0L }
+        if (due != null) {
+            put("dueDateMillis", due)
+        } else if (existingDoc?.contains("dueDateMillis") == true) {
+            put("dueDateMillis", FieldValue.delete())
+        }
+        put("colorArgb", entity.colorArgb)
+        put("currencyCode", safeCurrencyCode(entity.currencyCode))
+        put("localCreatedAtMillis", entity.createdAt.coerceAtLeast(0L))
+        put("updatedAt", FieldValue.serverTimestamp())
+    }
 
     fun loanCreateMap(uid: String, entity: LoanEntity): Map<String, Any> = mapOf<String, Any?>(
         "userId" to uid,
@@ -602,18 +649,26 @@ object FirestorePayloadMapper {
         "updatedAt" to FieldValue.serverTimestamp()
     ).filterValues { it != null }.mapValues { it.value!! }
 
-    fun loanUpdateMap(entity: LoanEntity): Map<String, Any> = mapOf<String, Any?>(
-        "localId" to entity.id.coerceAtLeast(1L),
-        "personName" to entity.personName.trim().ifBlank { "Contact" }.take(120),
-        "loanType" to entity.loanType.name,
-        "totalAmount" to safePositiveDouble(entity.totalAmount),
-        "paidAmount" to safeNonNegativeDouble(entity.paidAmount),
-        "note" to entity.note.trim().take(500),
-        "dueDateMillis" to entity.dueDateMillis?.takeIf { it >= 0L },
-        "currencyCode" to safeCurrencyCode(entity.currencyCode),
-        "localCreatedAtMillis" to entity.createdAt.coerceAtLeast(0L),
-        "updatedAt" to FieldValue.serverTimestamp()
-    ).filterValues { it != null }.mapValues { it.value!! }
+    fun loanUpdateMap(
+        entity: LoanEntity,
+        existingDoc: DocumentSnapshot? = null
+    ): Map<String, Any> = buildMap {
+        put("localId", entity.id.coerceAtLeast(1L))
+        put("personName", entity.personName.trim().ifBlank { "Contact" }.take(120))
+        put("loanType", entity.loanType.name)
+        put("totalAmount", safePositiveDouble(entity.totalAmount))
+        put("paidAmount", safeNonNegativeDouble(entity.paidAmount))
+        put("note", entity.note.trim().take(500))
+        val due = entity.dueDateMillis?.takeIf { it >= 0L }
+        if (due != null) {
+            put("dueDateMillis", due)
+        } else if (existingDoc?.contains("dueDateMillis") == true) {
+            put("dueDateMillis", FieldValue.delete())
+        }
+        put("currencyCode", safeCurrencyCode(entity.currencyCode))
+        put("localCreatedAtMillis", entity.createdAt.coerceAtLeast(0L))
+        put("updatedAt", FieldValue.serverTimestamp())
+    }
 
     fun budgetCreateMap(uid: String, entity: CategoryBudgetEntity): Map<String, Any> = mapOf(
         "userId" to uid,
@@ -891,61 +946,254 @@ class FirestoreFinanceRepository(context: Context) {
     }
 
     private sealed interface BatchWriteOp {
-        data class Set(val ref: DocumentReference, val data: Map<String, Any>) : BatchWriteOp
-        data class Update(val ref: DocumentReference, val data: Map<String, Any>) : BatchWriteOp
-        data class Delete(val ref: DocumentReference) : BatchWriteOp
+        val ref: DocumentReference
+        val collectionName: String
+        val docId: String
+        val itemLabel: String
+
+        data class Set(
+            override val ref: DocumentReference,
+            val data: Map<String, Any>,
+            override val collectionName: String,
+            override val docId: String,
+            override val itemLabel: String = ""
+        ) : BatchWriteOp
+
+        data class Update(
+            override val ref: DocumentReference,
+            val data: Map<String, Any>,
+            override val collectionName: String,
+            override val docId: String,
+            override val itemLabel: String = ""
+        ) : BatchWriteOp
+
+        data class Delete(
+            override val ref: DocumentReference,
+            override val collectionName: String,
+            override val docId: String,
+            override val itemLabel: String = ""
+        ) : BatchWriteOp
     }
 
-    private fun canSafelyUpdateExistingDoc(existing: DocumentSnapshot?, uid: String): Boolean {
-        if (existing == null || !existing.exists()) return false
-        return existing.getString("userId") == uid && existing.getTimestamp("createdAt") != null
+    private suspend fun ensureFreshAuthToken(forceRefresh: Boolean = false) {
+        val user = runCatching {
+            if (FirebaseApp.getApps(appContext).isEmpty()) null else Firebase.auth.currentUser
+        }.getOrNull() ?: throw handleFirestoreError(
+            error = IllegalStateException("UNAUTHENTICATED: Google sign-in session is missing or expired."),
+            operationType = OperationType.GET,
+            path = "auth/session",
+            collectionName = "auth"
+        )
+        try {
+            user.getIdToken(forceRefresh).awaitTask()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw handleFirestoreError(
+                error = e,
+                operationType = OperationType.GET,
+                path = "auth/${user.uid}",
+                collectionName = "auth"
+            )
+        }
     }
 
-    private suspend fun commitBatchOperations(
+    private suspend fun fetchProfileDocFromServer(userDoc: DocumentReference, userPath: String): DocumentSnapshot {
+        return try {
+            userDoc.get(Source.SERVER).awaitTask()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw handleFirestoreError(
+                error = e,
+                operationType = OperationType.GET,
+                path = userPath,
+                collectionName = "profile"
+            )
+        }
+    }
+
+    private suspend fun fetchSubcollectionFromServer(
+        userDoc: DocumentReference,
+        userPath: String,
+        subcollection: String
+    ): List<DocumentSnapshot> {
+        val path = "$userPath/$subcollection"
+        return try {
+            userDoc.collection(subcollection).get(Source.SERVER).awaitTask().documents
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw handleFirestoreError(
+                error = e,
+                operationType = OperationType.LIST,
+                path = path,
+                collectionName = subcollection
+            )
+        }
+    }
+
+    private suspend fun executeSingleWriteOp(op: BatchWriteOp) {
+        when (op) {
+            is BatchWriteOp.Set -> op.ref.set(op.data).awaitTask()
+            is BatchWriteOp.Update -> op.ref.update(op.data).awaitTask()
+            is BatchWriteOp.Delete -> op.ref.delete().awaitTask()
+        }
+    }
+
+    /**
+     * Commits one collection's operations in fast batched chunks (400 writes/batch).
+     * - If UNAUTHENTICATED occurs, refreshes Firebase Auth ID token once and retries.
+     * - If a global transient/network/quota error occurs, throws immediately so coordinator retries.
+     * - If a document/rule error occurs (e.g. PERMISSION_DENIED, INVALID_ARGUMENT, NOT_FOUND),
+     *   automatically isolates per document so all valid items STILL sync while every failing item
+     *   is returned with its exact collection, docId, item label, Firestore code, and reason.
+     */
+    private suspend fun commitCollectionOperations(
         fs: FirebaseFirestore,
-        operations: List<BatchWriteOp>,
-        fallbackPath: String
-    ) {
-        if (operations.isEmpty()) return
-        // Firestore WriteBatch supports up to 500 writes per batch; use 400 for headroom.
-        for (chunk in operations.chunked(400)) {
-            val batch = fs.batch()
+        collectionName: String,
+        collectionPath: String,
+        operations: List<BatchWriteOp>
+    ): List<FirestoreSyncFailureItem> {
+        if (operations.isEmpty()) return emptyList()
+        val failedItems = mutableListOf<FirestoreSyncFailureItem>()
+        // Deduplicate by docId so two local items never issue conflicting ops on the same DocumentReference.
+        val dedupedOps = linkedMapOf<String, BatchWriteOp>()
+        operations.forEach { op ->
+            dedupedOps[op.docId] = op
+        }
+
+        for (chunk in dedupedOps.values.toList().chunked(400)) {
+            val batchErr = commitSingleChunk(fs, chunk)
+            if (batchErr == null) continue
+
+            val firstCode = extractFirestoreErrorCode(batchErr)
+            // Self-heal stale ID tokens once on UNAUTHENTICATED.
+            if (firstCode == "UNAUTHENTICATED") {
+                runCatching { ensureFreshAuthToken(forceRefresh = true) }
+                val retryErr = commitSingleChunk(fs, chunk)
+                if (retryErr == null) continue
+                throw handleFirestoreError(
+                    error = retryErr,
+                    operationType = OperationType.WRITE,
+                    path = collectionPath,
+                    collectionName = collectionName
+                )
+            }
+
+            // Global transient or connectivity errors affect the whole request; surface immediately for retry.
+            if (isTransientSyncError(batchErr)) {
+                throw handleFirestoreError(
+                    error = batchErr,
+                    operationType = OperationType.WRITE,
+                    path = collectionPath,
+                    collectionName = collectionName
+                )
+            }
+
+            // Single-doc batch failure -> record directly without redundant retry.
+            if (chunk.size == 1) {
+                val single = chunk.first()
+                failedItems += buildFailureItem(single, batchErr)
+                continue
+            }
+
+            // Document/rule error in a multi-doc batch -> isolate per document so all valid items sync
+            // and the exact failing document(s) + error code + reason are pinpointed.
             for (op in chunk) {
-                when (op) {
-                    is BatchWriteOp.Set -> batch.set(op.ref, op.data)
-                    is BatchWriteOp.Update -> batch.update(op.ref, op.data)
-                    is BatchWriteOp.Delete -> batch.delete(op.ref)
+                try {
+                    executeSingleWriteOp(op)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (isTransientSyncError(e) || extractFirestoreErrorCode(e) == "UNAUTHENTICATED") {
+                        throw handleFirestoreError(
+                            error = e,
+                            operationType = OperationType.WRITE,
+                            path = op.ref.path,
+                            collectionName = op.collectionName,
+                            itemLabel = op.itemLabel.takeIf { it.isNotBlank() }
+                        )
+                    }
+                    failedItems += buildFailureItem(op, e)
                 }
             }
-            try {
-                batch.commit().awaitTask()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                throw handleFirestoreError(e, OperationType.WRITE, fallbackPath)
+        }
+        return failedItems
+    }
+
+    private suspend fun commitSingleChunk(
+        fs: FirebaseFirestore,
+        chunk: List<BatchWriteOp>
+    ): Exception? {
+        val batch = fs.batch()
+        for (op in chunk) {
+            when (op) {
+                is BatchWriteOp.Set -> batch.set(op.ref, op.data)
+                is BatchWriteOp.Update -> batch.update(op.ref, op.data)
+                is BatchWriteOp.Delete -> batch.delete(op.ref)
             }
         }
+        return try {
+            batch.commit().awaitTask()
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e
+        }
+    }
+
+    private fun buildFailureItem(op: BatchWriteOp, error: Throwable): FirestoreSyncFailureItem {
+        val code = extractFirestoreErrorCode(error).ifBlank { "UNKNOWN" }
+        val reason = error.message?.trim().takeIf { !it.isNullOrBlank() }
+            ?: error.cause?.message?.trim().takeIf { !it.isNullOrBlank() }
+            ?: error.javaClass.simpleName
+        return FirestoreSyncFailureItem(
+            collection = op.collectionName,
+            docId = op.docId,
+            itemLabel = op.itemLabel,
+            errorCode = code,
+            reason = reason
+        )
     }
 
     /**
      * Pushes the complete current central Room data store and all account-scoped customizations
      * (cards/accounts + ordering, transactions, goals + currency, loans, category budgets,
      * custom categories/sub-categories + ordering, multi-currency monthly budgets, and profile prefs)
-     * to Firestore under `/users/{uid}/...` using parallel server metadata reads and batched commits
-     * so sync completes reliably in ~1-2 network round trips instead of timing out on N*2 sequential calls.
+     * to Firestore under `/users/{uid}/...` using parallel server metadata reads and per-collection
+     * batched commits with automatic per-item failure isolation.
      */
     suspend fun pushCentralStoreSnapshot(
         roomDb: AppDatabase,
         prefs: UserPrefs
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val uid = currentAuthenticatedUid()
-            ?: return@withContext Result.failure(IllegalStateException("Account sign-in required for cloud sync"))
+            ?: return@withContext Result.failure(
+                handleFirestoreError(
+                    error = IllegalStateException("UNAUTHENTICATED: Account sign-in required for cloud sync."),
+                    operationType = OperationType.WRITE,
+                    path = "auth/session",
+                    collectionName = "auth"
+                )
+            )
         val fs = getFirestoreOrNull()
-            ?: return@withContext Result.failure(IllegalStateException("Cloud sync service is currently unavailable"))
+            ?: return@withContext Result.failure(
+                handleFirestoreError(
+                    error = IllegalStateException("UNAVAILABLE: Cloud sync service is currently unavailable."),
+                    operationType = OperationType.WRITE,
+                    path = "users/$uid",
+                    collectionName = "firestore"
+                )
+            )
         val userDoc = fs.collection("users").document(uid)
         val userPath = "users/$uid"
 
         try {
+            // Ensure Firebase Auth ID token is fresh before issuing server reads/writes.
+            ensureFreshAuthToken(forceRefresh = false)
+
             // Read all local records from Room and existing server document metadata in parallel.
             val accounts = roomDb.accountDao().getAllAccountsOnce()
             val transactions = roomDb.transactionDao().getAllTransactionsOnce()
@@ -953,43 +1201,50 @@ class FirestoreFinanceRepository(context: Context) {
             val loans = roomDb.loanDao().getAllLoansOnce()
             val budgets = roomDb.categoryBudgetDao().getAllCategoryBudgetsOnce()
 
-            val (
-                existingProfileDoc,
-                existingCategoriesById,
-                existingAccountsById,
-                existingTransactionsById,
-                existingGoalsById,
-                existingLoansById,
-                existingBudgetsById
-            ) = coroutineScope {
-                val profileDef = async { userDoc.get(Source.SERVER).awaitTask() }
-                val catsDef = async { userDoc.collection("categories").get(Source.SERVER).awaitTask().documents.associateBy { it.id } }
-                val accsDef = async { userDoc.collection("accounts").get(Source.SERVER).awaitTask().documents.associateBy { it.id } }
-                val txsDef = async { userDoc.collection("transactions").get(Source.SERVER).awaitTask().documents.associateBy { it.id } }
-                val goalsDef = async { userDoc.collection("goals").get(Source.SERVER).awaitTask().documents.associateBy { it.id } }
-                val loansDef = async { userDoc.collection("loans").get(Source.SERVER).awaitTask().documents.associateBy { it.id } }
-                val budgetsDef = async { userDoc.collection("budgets").get(Source.SERVER).awaitTask().documents.associateBy { it.id } }
-                ServerSnapshotMetadata(
-                    profileDoc = profileDef.await(),
-                    categoriesById = catsDef.await(),
-                    accountsById = accsDef.await(),
-                    transactionsById = txsDef.await(),
-                    goalsById = goalsDef.await(),
-                    loansById = loansDef.await(),
-                    budgetsById = budgetsDef.await()
+            val metadata = try {
+                fetchServerMetadata(userDoc, userPath)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (extractFirestoreErrorCode(e) == "UNAUTHENTICATED") {
+                    ensureFreshAuthToken(forceRefresh = true)
+                    fetchServerMetadata(userDoc, userPath)
+                } else {
+                    throw e
+                }
+            }
+
+            val allFailedItems = mutableListOf<FirestoreSyncFailureItem>()
+
+            // 1. User profile, multi-currency monthly budgets, ordering & customization preferences.
+            // Never call Set(createMap) on an existing doc because Firestore evaluates Set on an existing
+            // doc as `allow update` and rejects createdAt changes.
+            val profileOp = if (metadata.profileDoc.exists()) {
+                BatchWriteOp.Update(
+                    ref = userDoc,
+                    data = FirestorePayloadMapper.profileUpdateMap(prefs, metadata.profileDoc),
+                    collectionName = "profile",
+                    docId = uid,
+                    itemLabel = prefs.userName.ifBlank { "Profile & Settings" }
+                )
+            } else {
+                BatchWriteOp.Set(
+                    ref = userDoc,
+                    data = FirestorePayloadMapper.profileCreateMap(uid, prefs),
+                    collectionName = "profile",
+                    docId = uid,
+                    itemLabel = prefs.userName.ifBlank { "Profile & Settings" }
                 )
             }
-
-            val writeOps = mutableListOf<BatchWriteOp>()
-
-            // 1. User profile, multi-currency monthly budgets, ordering & customization preferences
-            writeOps += if (canSafelyUpdateExistingDoc(existingProfileDoc, uid)) {
-                BatchWriteOp.Update(userDoc, FirestorePayloadMapper.profileUpdateMap(prefs))
-            } else {
-                BatchWriteOp.Set(userDoc, FirestorePayloadMapper.profileCreateMap(uid, prefs))
-            }
+            allFailedItems += commitCollectionOperations(
+                fs = fs,
+                collectionName = "profile",
+                collectionPath = userPath,
+                operations = listOf(profileOp)
+            )
 
             // 2. Custom & overridden categories/sub-categories with explicit sortOrder + stale pruning
+            val categoryOps = mutableListOf<BatchWriteOp>()
             val activeCategoryDocIds = mutableSetOf<String>()
             prefs.managedCategoryOverrides.forEachIndexed { idx, cat ->
                 val orderList = prefs.categoryOrderFor(cat.type)
@@ -1000,84 +1255,221 @@ class FirestoreFinanceRepository(context: Context) {
                 val docId = FirestorePayloadMapper.categoryDocId(cat.id)
                 activeCategoryDocIds.add(docId)
                 val docRef = userDoc.collection("categories").document(docId)
-                writeOps += if (canSafelyUpdateExistingDoc(existingCategoriesById[docId], uid)) {
-                    BatchWriteOp.Update(docRef, FirestorePayloadMapper.managedCategoryUpdateMap(cat, resolvedOrder))
+                val existing = metadata.categoriesById[docId]
+                val label = cat.en.ifBlank { cat.bn.ifBlank { cat.id } }
+                categoryOps += if (existing != null && existing.exists()) {
+                    BatchWriteOp.Update(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.managedCategoryUpdateMap(cat, resolvedOrder, existing),
+                        collectionName = "categories",
+                        docId = docId,
+                        itemLabel = label
+                    )
                 } else {
-                    BatchWriteOp.Set(docRef, FirestorePayloadMapper.managedCategoryCreateMap(uid, cat, resolvedOrder))
+                    BatchWriteOp.Set(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.managedCategoryCreateMap(uid, cat, resolvedOrder),
+                        collectionName = "categories",
+                        docId = docId,
+                        itemLabel = label
+                    )
                 }
             }
-            existingCategoriesById.forEach { (docId, docSnap) ->
+            metadata.categoriesById.forEach { (docId, docSnap) ->
                 if (docId !in activeCategoryDocIds) {
-                    writeOps += BatchWriteOp.Delete(docSnap.reference)
+                    categoryOps += BatchWriteOp.Delete(
+                        ref = docSnap.reference,
+                        collectionName = "categories",
+                        docId = docId,
+                        itemLabel = docSnap.getString("en").orEmpty()
+                    )
                 }
             }
+            allFailedItems += commitCollectionOperations(
+                fs = fs,
+                collectionName = "categories",
+                collectionPath = "$userPath/categories",
+                operations = categoryOps
+            )
 
             // 3. Accounts / Cards (including explicit sortOrder)
+            val accountOps = mutableListOf<BatchWriteOp>()
             val orderIndexMap = prefs.accountOrder.withIndex().associate { (i, id) -> id to i }
             accounts.forEachIndexed { fallbackIdx, acc ->
                 val resolvedAccOrder = orderIndexMap[acc.id] ?: (prefs.accountOrder.size + fallbackIdx)
                 val docId = FirestorePayloadMapper.accountDocId(acc.id)
                 val docRef = userDoc.collection("accounts").document(docId)
-                writeOps += if (canSafelyUpdateExistingDoc(existingAccountsById[docId], uid)) {
-                    BatchWriteOp.Update(docRef, FirestorePayloadMapper.accountUpdateMap(acc, resolvedAccOrder))
+                val existing = metadata.accountsById[docId]
+                accountOps += if (existing != null && existing.exists()) {
+                    BatchWriteOp.Update(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.accountUpdateMap(acc, resolvedAccOrder),
+                        collectionName = "accounts",
+                        docId = docId,
+                        itemLabel = acc.name
+                    )
                 } else {
-                    BatchWriteOp.Set(docRef, FirestorePayloadMapper.accountCreateMap(uid, acc, resolvedAccOrder))
+                    BatchWriteOp.Set(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.accountCreateMap(uid, acc, resolvedAccOrder),
+                        collectionName = "accounts",
+                        docId = docId,
+                        itemLabel = acc.name
+                    )
                 }
             }
+            allFailedItems += commitCollectionOperations(
+                fs = fs,
+                collectionName = "accounts",
+                collectionPath = "$userPath/accounts",
+                operations = accountOps
+            )
 
             // 4. Transactions (including Voice Entry, Receipt Scan, manual entries & transfers)
-            transactions.forEach { tx ->
+            val txOps = transactions.map { tx ->
                 val docId = FirestorePayloadMapper.transactionDocId(tx.id)
                 val docRef = userDoc.collection("transactions").document(docId)
-                writeOps += if (canSafelyUpdateExistingDoc(existingTransactionsById[docId], uid)) {
-                    BatchWriteOp.Update(docRef, FirestorePayloadMapper.transactionUpdateMap(tx))
+                val existing = metadata.transactionsById[docId]
+                if (existing != null && existing.exists()) {
+                    BatchWriteOp.Update(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.transactionUpdateMap(tx, existing),
+                        collectionName = "transactions",
+                        docId = docId,
+                        itemLabel = tx.title
+                    )
                 } else {
-                    BatchWriteOp.Set(docRef, FirestorePayloadMapper.transactionCreateMap(uid, tx))
+                    BatchWriteOp.Set(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.transactionCreateMap(uid, tx),
+                        collectionName = "transactions",
+                        docId = docId,
+                        itemLabel = tx.title
+                    )
                 }
             }
+            allFailedItems += commitCollectionOperations(
+                fs = fs,
+                collectionName = "transactions",
+                collectionPath = "$userPath/transactions",
+                operations = txOps
+            )
 
             // 5. Savings Goals (including currencyCode)
-            goals.forEach { goal ->
+            val goalOps = goals.map { goal ->
                 val docId = FirestorePayloadMapper.goalDocId(goal.id)
                 val docRef = userDoc.collection("goals").document(docId)
-                writeOps += if (canSafelyUpdateExistingDoc(existingGoalsById[docId], uid)) {
-                    BatchWriteOp.Update(docRef, FirestorePayloadMapper.goalUpdateMap(goal))
+                val existing = metadata.goalsById[docId]
+                if (existing != null && existing.exists()) {
+                    BatchWriteOp.Update(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.goalUpdateMap(goal, existing),
+                        collectionName = "goals",
+                        docId = docId,
+                        itemLabel = goal.name
+                    )
                 } else {
-                    BatchWriteOp.Set(docRef, FirestorePayloadMapper.goalCreateMap(uid, goal))
+                    BatchWriteOp.Set(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.goalCreateMap(uid, goal),
+                        collectionName = "goals",
+                        docId = docId,
+                        itemLabel = goal.name
+                    )
                 }
             }
+            allFailedItems += commitCollectionOperations(
+                fs = fs,
+                collectionName = "goals",
+                collectionPath = "$userPath/goals",
+                operations = goalOps
+            )
 
             // 6. Loans / Debts & Dues
-            loans.forEach { loan ->
+            val loanOps = loans.map { loan ->
                 val docId = FirestorePayloadMapper.loanDocId(loan.id)
                 val docRef = userDoc.collection("loans").document(docId)
-                writeOps += if (canSafelyUpdateExistingDoc(existingLoansById[docId], uid)) {
-                    BatchWriteOp.Update(docRef, FirestorePayloadMapper.loanUpdateMap(loan))
+                val existing = metadata.loansById[docId]
+                if (existing != null && existing.exists()) {
+                    BatchWriteOp.Update(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.loanUpdateMap(loan, existing),
+                        collectionName = "loans",
+                        docId = docId,
+                        itemLabel = loan.personName
+                    )
                 } else {
-                    BatchWriteOp.Set(docRef, FirestorePayloadMapper.loanCreateMap(uid, loan))
+                    BatchWriteOp.Set(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.loanCreateMap(uid, loan),
+                        collectionName = "loans",
+                        docId = docId,
+                        itemLabel = loan.personName
+                    )
                 }
             }
+            allFailedItems += commitCollectionOperations(
+                fs = fs,
+                collectionName = "loans",
+                collectionPath = "$userPath/loans",
+                operations = loanOps
+            )
 
             // 7. Category Budgets (multi-currency & custom categories) + stale pruning
+            val budgetOps = mutableListOf<BatchWriteOp>()
             val activeBudgetDocIds = mutableSetOf<String>()
             budgets.forEach { budget ->
                 val docId = FirestorePayloadMapper.budgetDocId(budget.categoryName)
                 activeBudgetDocIds.add(docId)
                 val docRef = userDoc.collection("budgets").document(docId)
-                writeOps += if (canSafelyUpdateExistingDoc(existingBudgetsById[docId], uid)) {
-                    BatchWriteOp.Update(docRef, FirestorePayloadMapper.budgetUpdateMap(budget))
+                val existing = metadata.budgetsById[docId]
+                budgetOps += if (existing != null && existing.exists()) {
+                    BatchWriteOp.Update(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.budgetUpdateMap(budget),
+                        collectionName = "budgets",
+                        docId = docId,
+                        itemLabel = budget.categoryName
+                    )
                 } else {
-                    BatchWriteOp.Set(docRef, FirestorePayloadMapper.budgetCreateMap(uid, budget))
+                    BatchWriteOp.Set(
+                        ref = docRef,
+                        data = FirestorePayloadMapper.budgetCreateMap(uid, budget),
+                        collectionName = "budgets",
+                        docId = docId,
+                        itemLabel = budget.categoryName
+                    )
                 }
             }
-            existingBudgetsById.forEach { (docId, docSnap) ->
+            metadata.budgetsById.forEach { (docId, docSnap) ->
                 if (docId !in activeBudgetDocIds) {
-                    writeOps += BatchWriteOp.Delete(docSnap.reference)
+                    budgetOps += BatchWriteOp.Delete(
+                        ref = docSnap.reference,
+                        collectionName = "budgets",
+                        docId = docId,
+                        itemLabel = docSnap.getString("categoryName").orEmpty()
+                    )
                 }
             }
+            allFailedItems += commitCollectionOperations(
+                fs = fs,
+                collectionName = "budgets",
+                collectionPath = "$userPath/budgets",
+                operations = budgetOps
+            )
 
-            // Commit all operations to Firestore server in batched chunks (awaitTask completes ONLY after server ack).
-            commitBatchOperations(fs, writeOps, userPath)
+            if (allFailedItems.isNotEmpty()) {
+                val primary = allFailedItems.first()
+                val err = handleFirestoreError(
+                    error = IllegalStateException(primary.formatLine()),
+                    operationType = OperationType.WRITE,
+                    path = "$userPath/${primary.collection}/${primary.docId}",
+                    collectionName = primary.collection,
+                    itemLabel = primary.itemLabel.takeIf { it.isNotBlank() },
+                    failedItems = allFailedItems
+                )
+                return@withContext Result.failure(err)
+            }
 
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -1086,6 +1478,28 @@ class FirestoreFinanceRepository(context: Context) {
             val wrapped = handleFirestoreError(e, OperationType.WRITE, userPath)
             Result.failure(wrapped)
         }
+    }
+
+    private suspend fun fetchServerMetadata(
+        userDoc: DocumentReference,
+        userPath: String
+    ): ServerSnapshotMetadata = coroutineScope {
+        val profileDef = async { fetchProfileDocFromServer(userDoc, userPath) }
+        val catsDef = async { fetchSubcollectionFromServer(userDoc, userPath, "categories").associateBy { it.id } }
+        val accsDef = async { fetchSubcollectionFromServer(userDoc, userPath, "accounts").associateBy { it.id } }
+        val txsDef = async { fetchSubcollectionFromServer(userDoc, userPath, "transactions").associateBy { it.id } }
+        val goalsDef = async { fetchSubcollectionFromServer(userDoc, userPath, "goals").associateBy { it.id } }
+        val loansDef = async { fetchSubcollectionFromServer(userDoc, userPath, "loans").associateBy { it.id } }
+        val budgetsDef = async { fetchSubcollectionFromServer(userDoc, userPath, "budgets").associateBy { it.id } }
+        ServerSnapshotMetadata(
+            profileDoc = profileDef.await(),
+            categoriesById = catsDef.await(),
+            accountsById = accsDef.await(),
+            transactionsById = txsDef.await(),
+            goalsById = goalsDef.await(),
+            loansById = loansDef.await(),
+            budgetsById = budgetsDef.await()
+        )
     }
 
     private data class ServerSnapshotMetadata(
@@ -1128,27 +1542,62 @@ class FirestoreFinanceRepository(context: Context) {
 
     suspend fun clearAllUserSubcollections(): Result<Unit> = withContext(Dispatchers.IO) {
         val uid = currentAuthenticatedUid()
-            ?: return@withContext Result.failure(IllegalStateException("Account sign-in required for cloud sync"))
+            ?: return@withContext Result.failure(
+                handleFirestoreError(
+                    error = IllegalStateException("UNAUTHENTICATED: Account sign-in required for cloud sync."),
+                    operationType = OperationType.DELETE,
+                    path = "auth/session",
+                    collectionName = "auth"
+                )
+            )
         val fs = getFirestoreOrNull()
-            ?: return@withContext Result.failure(IllegalStateException("Cloud sync service is currently unavailable"))
+            ?: return@withContext Result.failure(
+                handleFirestoreError(
+                    error = IllegalStateException("UNAVAILABLE: Cloud sync service is currently unavailable."),
+                    operationType = OperationType.DELETE,
+                    path = "users/$uid",
+                    collectionName = "firestore"
+                )
+            )
         val userDoc = fs.collection("users").document(uid)
+        val userPath = "users/$uid"
         val subcollections = listOf("accounts", "transactions", "goals", "loans", "budgets", "categories")
         try {
-            val deleteOps = coroutineScope {
-                subcollections.map { sub ->
-                    async {
-                        userDoc.collection(sub).get(Source.SERVER).awaitTask().documents.map { doc ->
-                            BatchWriteOp.Delete(doc.reference)
-                        }
-                    }
-                }.flatMap { it.await() }
+            ensureFreshAuthToken(forceRefresh = false)
+            val failedItems = mutableListOf<FirestoreSyncFailureItem>()
+            for (sub in subcollections) {
+                val docs = fetchSubcollectionFromServer(userDoc, userPath, sub)
+                val ops = docs.map { doc ->
+                    BatchWriteOp.Delete(
+                        ref = doc.reference,
+                        collectionName = sub,
+                        docId = doc.id
+                    )
+                }
+                failedItems += commitCollectionOperations(
+                    fs = fs,
+                    collectionName = sub,
+                    collectionPath = "$userPath/$sub",
+                    operations = ops
+                )
             }
-            commitBatchOperations(fs, deleteOps, "users/$uid")
+            if (failedItems.isNotEmpty()) {
+                val primary = failedItems.first()
+                return@withContext Result.failure(
+                    handleFirestoreError(
+                        error = IllegalStateException(primary.formatLine()),
+                        operationType = OperationType.DELETE,
+                        path = "$userPath/${primary.collection}/${primary.docId}",
+                        collectionName = primary.collection,
+                        failedItems = failedItems
+                    )
+                )
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val wrapped = handleFirestoreError(e, OperationType.DELETE, "users/$uid")
+            val wrapped = handleFirestoreError(e, OperationType.DELETE, userPath)
             Result.failure(wrapped)
         }
     }
@@ -1171,13 +1620,29 @@ class FirestoreFinanceRepository(context: Context) {
         pendingDeleteKeys: Set<String> = emptySet()
     ): Result<Int> = withContext(Dispatchers.IO) {
         val uid = currentAuthenticatedUid()
-            ?: return@withContext Result.failure(IllegalStateException("Account sign-in required for cloud sync"))
+            ?: return@withContext Result.failure(
+                handleFirestoreError(
+                    error = IllegalStateException("UNAUTHENTICATED: Account sign-in required for cloud sync."),
+                    operationType = OperationType.GET,
+                    path = "auth/session",
+                    collectionName = "auth"
+                )
+            )
         val fs = getFirestoreOrNull()
-            ?: return@withContext Result.failure(IllegalStateException("Cloud sync service is currently unavailable"))
+            ?: return@withContext Result.failure(
+                handleFirestoreError(
+                    error = IllegalStateException("UNAVAILABLE: Cloud sync service is currently unavailable."),
+                    operationType = OperationType.GET,
+                    path = "users/$uid",
+                    collectionName = "firestore"
+                )
+            )
         val userDoc = fs.collection("users").document(uid)
         val userPath = "users/$uid"
 
         try {
+            ensureFreshAuthToken(forceRefresh = false)
+
             // Apply any persisted local deletions before reading cloud so deleted items never resurrect.
             for (deleteKey in pendingDeleteKeys) {
                 deleteDocumentByPathKey(deleteKey).getOrThrow()
@@ -1193,52 +1658,17 @@ class FirestoreFinanceRepository(context: Context) {
                 prefs = currentPrefs
             )
 
-            val cloudSnapshot = coroutineScope {
-                val accDef = async {
-                    userDoc.collection("accounts").get(Source.SERVER).awaitTask().documents.mapNotNull {
-                        it.toObject(FirestoreAccountRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    }
+            val cloudSnapshot = try {
+                fetchCloudCentralSnapshot(userDoc, userPath)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (extractFirestoreErrorCode(e) == "UNAUTHENTICATED") {
+                    ensureFreshAuthToken(forceRefresh = true)
+                    fetchCloudCentralSnapshot(userDoc, userPath)
+                } else {
+                    throw e
                 }
-                val txDef = async {
-                    userDoc.collection("transactions").get(Source.SERVER).awaitTask().documents.mapNotNull {
-                        it.toObject(FirestoreTransactionRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    }
-                }
-                val goalDef = async {
-                    userDoc.collection("goals").get(Source.SERVER).awaitTask().documents.mapNotNull {
-                        it.toObject(FirestoreSavingsGoalRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    }
-                }
-                val loanDef = async {
-                    userDoc.collection("loans").get(Source.SERVER).awaitTask().documents.mapNotNull {
-                        it.toObject(FirestoreLoanRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    }
-                }
-                val budgetDef = async {
-                    userDoc.collection("budgets").get(Source.SERVER).awaitTask().documents.mapNotNull {
-                        it.toObject(FirestoreCategoryBudgetRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    }
-                }
-                val catDef = async {
-                    userDoc.collection("categories").get(Source.SERVER).awaitTask().documents.mapNotNull {
-                        it.toObject(FirestoreManagedCategoryRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                    }
-                }
-                val profileDef = async {
-                    userDoc.get(Source.SERVER).awaitTask().toObject(
-                        FirestoreUserProfile::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
-                }
-                CloudCentralStoreSnapshot(
-                    accounts = accDef.await(),
-                    transactions = txDef.await(),
-                    goals = goalDef.await(),
-                    loans = loanDef.await(),
-                    categoryBudgets = budgetDef.await(),
-                    categories = catDef.await(),
-                    profile = profileDef.await()
-                )
             }
 
             val merged = FirestoreReconcileMerger.merge(
@@ -1314,12 +1744,77 @@ class FirestoreFinanceRepository(context: Context) {
         }
     }
 
+    private suspend fun fetchCloudCentralSnapshot(
+        userDoc: DocumentReference,
+        userPath: String
+    ): CloudCentralStoreSnapshot = coroutineScope {
+        val accDef = async {
+            fetchSubcollectionFromServer(userDoc, userPath, "accounts").mapNotNull {
+                it.toObject(FirestoreAccountRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+        }
+        val txDef = async {
+            fetchSubcollectionFromServer(userDoc, userPath, "transactions").mapNotNull {
+                it.toObject(FirestoreTransactionRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+        }
+        val goalDef = async {
+            fetchSubcollectionFromServer(userDoc, userPath, "goals").mapNotNull {
+                it.toObject(FirestoreSavingsGoalRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+        }
+        val loanDef = async {
+            fetchSubcollectionFromServer(userDoc, userPath, "loans").mapNotNull {
+                it.toObject(FirestoreLoanRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+        }
+        val budgetDef = async {
+            fetchSubcollectionFromServer(userDoc, userPath, "budgets").mapNotNull {
+                it.toObject(FirestoreCategoryBudgetRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+        }
+        val catDef = async {
+            fetchSubcollectionFromServer(userDoc, userPath, "categories").mapNotNull {
+                it.toObject(FirestoreManagedCategoryRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+        }
+        val profileDef = async {
+            fetchProfileDocFromServer(userDoc, userPath).toObject(
+                FirestoreUserProfile::class.java,
+                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+            )
+        }
+        CloudCentralStoreSnapshot(
+            accounts = accDef.await(),
+            transactions = txDef.await(),
+            goals = goalDef.await(),
+            loans = loanDef.await(),
+            categoryBudgets = budgetDef.await(),
+            categories = catDef.await(),
+            profile = profileDef.await()
+        )
+    }
+
     private suspend fun deleteSubcollectionDoc(subcollection: String, docId: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             val uid = currentAuthenticatedUid()
-                ?: return@withContext Result.failure(IllegalStateException("Account sign-in required for cloud sync"))
+                ?: return@withContext Result.failure(
+                    handleFirestoreError(
+                        error = IllegalStateException("UNAUTHENTICATED: Account sign-in required for cloud sync."),
+                        operationType = OperationType.DELETE,
+                        path = "auth/session",
+                        collectionName = "auth"
+                    )
+                )
             val fs = getFirestoreOrNull()
-                ?: return@withContext Result.failure(IllegalStateException("Cloud sync service is currently unavailable"))
+                ?: return@withContext Result.failure(
+                    handleFirestoreError(
+                        error = IllegalStateException("UNAVAILABLE: Cloud sync service is currently unavailable."),
+                        operationType = OperationType.DELETE,
+                        path = "users/$uid/$subcollection/$docId",
+                        collectionName = subcollection
+                    )
+                )
             val path = "users/$uid/$subcollection/$docId"
             try {
                 fs.collection("users").document(uid).collection(subcollection).document(docId).delete().awaitTask()
@@ -1327,7 +1822,12 @@ class FirestoreFinanceRepository(context: Context) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val wrapped = handleFirestoreError(e, OperationType.DELETE, path)
+                val wrapped = handleFirestoreError(
+                    error = e,
+                    operationType = OperationType.DELETE,
+                    path = path,
+                    collectionName = subcollection
+                )
                 Result.failure(wrapped)
             }
         }

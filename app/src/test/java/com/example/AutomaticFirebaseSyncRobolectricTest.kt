@@ -365,17 +365,17 @@ class AutomaticFirebaseSyncRobolectricTest {
             accountId = accountId
         )
 
-        // Attempt 1 fails -> friendly non-technical SYNC_PROBLEM warning must appear without raw error/provider names.
+        // Attempt 1 fails -> SYNC_PROBLEM warning must appear with the exact failure reason.
         val failureAlertShown = awaitCondition(timeoutMillis = 2_000L) {
             vm.uiState.value.smartAlerts.any {
                 it.id == MainViewModel.BG_TASK_FIRESTORE_SYNC_ID &&
                     it.category == NotificationCategory.SYNC_PROBLEM &&
                     it.isWarning &&
                     !it.title.contains("Firebase", ignoreCase = true) &&
-                    !it.subtitle.contains("Network timeout", ignoreCase = true)
+                    it.subtitle.contains("Network timeout", ignoreCase = true)
             }
         }
-        assertTrue("Sync failure must be reported with friendly SYNC_PROBLEM alert", failureAlertShown)
+        assertTrue("Sync failure must be reported with exact reason in SYNC_PROBLEM alert", failureAlertShown)
 
         // Without any user action, backoff loop must automatically retry until attempt #3 succeeds and silently clears alert.
         val recoveredAutomatically = awaitCondition(timeoutMillis = 4_000L) {

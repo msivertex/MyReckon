@@ -56,6 +56,8 @@ import com.example.data.firebase.FirestoreReconcileMerger
 import com.example.data.firebase.FirestoreSyncGateway
 import com.example.data.firebase.PendingSyncSummary
 import com.example.data.firebase.SyncConnectivityProvider
+import com.example.data.firebase.extractFailedItemsSummary
+import com.example.data.firebase.extractFirestoreErrorCode
 import com.example.data.firebase.extractReadableSyncError
 import com.example.data.local.AccountEntity
 import com.example.data.local.AppDatabase
@@ -279,11 +281,31 @@ data class LogoutGuardState(
     val showWarningDialog: Boolean = false,
     val isOfflineReason: Boolean = false,
     val isAuthSessionMissing: Boolean = false,
+    val progressMessage: String = "",
+    val currentAttempt: Int = 1,
+    val maxAttempts: Int = 3,
+    val errorCode: String = "",
     val errorDetail: String = "",
+    val failedItems: List<String> = emptyList(),
     val retryFeedbackMessage: String = "",
     val retryAttemptCount: Int = 0,
     val pendingSummary: PendingSyncSummary = PendingSyncSummary(),
     val pendingAction: LogoutSyncAction = LogoutSyncAction.LOG_OUT_TO_WELCOME
+)
+
+data class SyncStatusDialogState(
+    val visible: Boolean = false,
+    val isSyncing: Boolean = false,
+    val syncSucceeded: Boolean = false,
+    val isOfflineReason: Boolean = false,
+    val isAuthSessionMissing: Boolean = false,
+    val progressMessage: String = "",
+    val currentAttempt: Int = 1,
+    val maxAttempts: Int = 3,
+    val errorCode: String = "",
+    val errorDetail: String = "",
+    val failedItems: List<String> = emptyList(),
+    val pendingSummary: PendingSyncSummary = PendingSyncSummary()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -310,7 +332,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val kind: BackgroundSyncAlertKind,
         val isWarning: Boolean,
         val timestampMillis: Long,
-        val actionRoute: NotificationActionRoute = NotificationActionRoute.OPEN_SYNC_RETRY
+        val actionRoute: NotificationActionRoute = NotificationActionRoute.OPEN_SYNC_RETRY,
+        val errorCode: String = "",
+        val errorDetail: String = "",
+        val failedItems: List<String> = emptyList()
     )
     private val _backgroundTaskAlerts = MutableStateFlow<Map<String, BackgroundTaskAlertRecord>>(emptyMap())
     private var centralSyncCoordinator: CentralFirestoreSyncCoordinator = CentralFirestoreSyncCoordinator(
@@ -340,6 +365,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _logoutGuardState = MutableStateFlow(LogoutGuardState())
     val logoutGuardState: StateFlow<LogoutGuardState> = _logoutGuardState.asStateFlow()
+
+    private val _syncStatusDialogState = MutableStateFlow(SyncStatusDialogState())
+    val syncStatusDialogState: StateFlow<SyncStatusDialogState> = _syncStatusDialogState.asStateFlow()
 
     private val _logoutSyncStatusNotice = MutableStateFlow<String?>(null)
     val logoutSyncStatusNotice: StateFlow<String?> = _logoutSyncStatusNotice.asStateFlow()
@@ -918,10 +946,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun continueAsGuest(language: AppLanguage) = viewModelScope.launch {
         _logoutGuardState.value = LogoutGuardState()
+        _syncStatusDialogState.value = SyncStatusDialogState()
         driveAutoSyncDebounceJob?.cancel()
         driveAutoSyncDebounceJob = null
         centralSyncCoordinator.cancelForSignOut()
         clearBackgroundTaskAlert(BG_TASK_FIRESTORE_SYNC_ID)
+        AmarHisabNotificationManager.clearSyncProblemState(getApplication())
         cachedDriveAccessToken = null
         _pendingDriveConsent.value = null
         hasCheckedStartupDriveSync = false
@@ -1016,6 +1046,132 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun retryBackgroundSyncNow() {
         centralSyncCoordinator.onConnectivityRestored()
+    }
+
+    fun openSyncStatusDialog() = viewModelScope.launch {
+        val currentPrefs = prefsRepo.userPrefs.first()
+        val summary = FirestoreFinanceRepository.computePendingSyncSummary(db, currentPrefs)
+        val alertRec = _backgroundTaskAlerts.value[BG_TASK_FIRESTORE_SYNC_ID]
+        val detail = alertRec?.errorDetail?.takeIf { it.isNotBlank() }
+            ?: currentPrefs.firestoreLastSyncError.trim()
+        val code = alertRec?.errorCode?.takeIf { it.isNotBlank() }
+            ?: when {
+                detail.contains("PERMISSION_DENIED") -> "PERMISSION_DENIED"
+                detail.contains("UNAUTHENTICATED") -> "UNAUTHENTICATED"
+                detail.contains("AUTH_SESSION_MISSING") -> "AUTH_SESSION_MISSING"
+                detail.contains("OFFLINE") -> "OFFLINE"
+                else -> ""
+            }
+        val authMissing = currentPrefs.authMode == AuthMode.GOOGLE &&
+            (firestoreRepo.currentAuthenticatedUid() == null ||
+                code == "UNAUTHENTICATED" ||
+                code == "AUTH_SESSION_MISSING")
+        _syncStatusDialogState.value = SyncStatusDialogState(
+            visible = true,
+            isSyncing = false,
+            syncSucceeded = !currentPrefs.firestorePendingSync &&
+                currentPrefs.firestorePendingDeletes.isEmpty() &&
+                detail.isBlank(),
+            isOfflineReason = !connectivityMonitor.refreshNow() || code == "OFFLINE",
+            isAuthSessionMissing = authMissing,
+            errorCode = code,
+            errorDetail = detail,
+            failedItems = alertRec?.failedItems.orEmpty(),
+            pendingSummary = summary
+        )
+    }
+
+    fun dismissSyncStatusDialog() {
+        if (!_syncStatusDialogState.value.isSyncing) {
+            _syncStatusDialogState.value = SyncStatusDialogState()
+        }
+    }
+
+    fun retrySyncFromDialog() = viewModelScope.launch {
+        if (_syncStatusDialogState.value.isSyncing) return@launch
+        val currentPrefs = prefsRepo.userPrefs.first()
+        val initialSummary = FirestoreFinanceRepository.computePendingSyncSummary(db, currentPrefs)
+        _syncStatusDialogState.value = _syncStatusDialogState.value.copy(
+            visible = true,
+            isSyncing = true,
+            syncSucceeded = false,
+            progressMessage = "Starting cloud sync…",
+            currentAttempt = 1,
+            maxAttempts = 3,
+            pendingSummary = initialSummary
+        )
+        val res = centralSyncCoordinator.forceSyncNow(
+            timeoutMillis = 35_000L,
+            maxAttempts = 3,
+            onProgress = { progress ->
+                _syncStatusDialogState.value = _syncStatusDialogState.value.copy(
+                    isSyncing = true,
+                    progressMessage = progress.stage,
+                    currentAttempt = progress.attempt,
+                    maxAttempts = progress.maxAttempts
+                )
+            }
+        )
+        val latestPrefs = runCatching { prefsRepo.userPrefs.first() }.getOrDefault(currentPrefs)
+        val updatedSummary = FirestoreFinanceRepository.computePendingSyncSummary(db, latestPrefs)
+        if (res.isSuccess) {
+            clearBackgroundTaskAlert(BG_TASK_FIRESTORE_SYNC_ID)
+            AmarHisabNotificationManager.clearSyncProblemState(getApplication())
+            _syncStatusDialogState.value = SyncStatusDialogState(
+                visible = true,
+                isSyncing = false,
+                syncSucceeded = true,
+                pendingSummary = updatedSummary
+            )
+        } else {
+            val err = res.exceptionOrNull()
+            val blocked = err as? com.example.data.firebase.LogoutSyncBlockedException
+            val code = blocked?.errorCode?.takeIf { it.isNotBlank() } ?: extractFirestoreErrorCode(err)
+            val failedItems = blocked?.failedItems?.takeIf { it.isNotEmpty() } ?: extractFailedItemsSummary(err)
+            val detail = extractReadableSyncError(err).ifBlank { "Cloud sync failed." }
+            _syncStatusDialogState.value = SyncStatusDialogState(
+                visible = true,
+                isSyncing = false,
+                syncSucceeded = false,
+                isOfflineReason = blocked?.isOffline == true || code == "OFFLINE",
+                isAuthSessionMissing = blocked?.isAuthSessionMissing == true ||
+                    code == "UNAUTHENTICATED" ||
+                    code == "AUTH_SESSION_MISSING",
+                errorCode = code,
+                errorDetail = detail,
+                failedItems = failedItems,
+                pendingSummary = updatedSummary
+            )
+        }
+    }
+
+    fun recoverGoogleSessionAndRetrySyncDialog(profile: GoogleAccountProfile) = viewModelScope.launch {
+        val currentPrefs = prefsRepo.userPrefs.first()
+        val expectedEmail = currentPrefs.userEmail.trim().lowercase()
+        val incomingEmail = profile.email.trim().lowercase()
+        if (expectedEmail.isNotBlank() && incomingEmail.isNotBlank() && expectedEmail != incomingEmail) {
+            val mismatchMsg = if (currentPrefs.language.isBangla) {
+                "ভিন্ন Google অ্যাকাউন্ট নির্বাচন করা হয়েছে। সিঙ্ক সম্পন্ন করতে ${currentPrefs.userEmail} দিয়ে সাইন-ইন করুন।"
+            } else {
+                "Different Google account selected. Please sign in with ${currentPrefs.userEmail} to finish syncing."
+            }
+            _syncStatusDialogState.value = _syncStatusDialogState.value.copy(
+                visible = true,
+                isSyncing = false,
+                errorDetail = mismatchMsg
+            )
+            return@launch
+        }
+        retrySyncFromDialog()
+    }
+
+    fun reportSyncDialogAuthError(message: String) {
+        val cleanMsg = message.trim().ifBlank { "Google re-authentication did not complete." }
+        _syncStatusDialogState.value = _syncStatusDialogState.value.copy(
+            visible = true,
+            isSyncing = false,
+            errorDetail = cleanMsg
+        )
     }
 
     fun checkForAppUpdateManually() {
@@ -1168,6 +1324,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 driveAutoSyncDebounceJob = null
                 centralSyncCoordinator.cancelForSignOut()
                 clearBackgroundTaskAlert(BG_TASK_FIRESTORE_SYNC_ID)
+                AmarHisabNotificationManager.clearSyncProblemState(getApplication())
                 wipeLocalPersonalData(returnToWelcome = true)
                 _driveSyncState.value = DriveSyncUiState(status = DriveSyncStatus.SIGNED_OUT)
                 _showSettingsScreen.value = false
@@ -1177,63 +1334,102 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val initialSummary = FirestoreFinanceRepository.computePendingSyncSummary(db, currentPrefs)
+        val wasAlreadySyncedCleanly = !currentPrefs.firestorePendingSync &&
+            currentPrefs.firestorePendingDeletes.isEmpty() &&
+            currentPrefs.firestoreLastSyncedAtMillis > 0L &&
+            !centralSyncCoordinator.hasPendingSignInReconcile()
         val nextAttemptCount = if (isRetry) previousState.retryAttemptCount + 1 else 0
 
         _logoutGuardState.value = LogoutGuardState(
             isSyncingBeforeLogout = true,
             showWarningDialog = false,
+            progressMessage = "Checking connection and preparing sync…",
+            currentAttempt = 1,
+            maxAttempts = 3,
             retryAttemptCount = nextAttemptCount,
             pendingSummary = initialSummary,
             pendingAction = action
         )
 
-        val flushResult = centralSyncCoordinator.flushBeforeSignOut(timeoutMillis = 30_000L)
+        val flushResult = centralSyncCoordinator.flushBeforeSignOut(
+            timeoutMillis = 35_000L,
+            maxAttempts = 3,
+            onProgress = { progress ->
+                _logoutGuardState.value = _logoutGuardState.value.copy(
+                    isSyncingBeforeLogout = true,
+                    progressMessage = progress.stage,
+                    currentAttempt = progress.attempt,
+                    maxAttempts = progress.maxAttempts
+                )
+            }
+        )
         if (flushResult.isFailure) {
             val err = flushResult.exceptionOrNull()
             val blocked = err as? com.example.data.firebase.LogoutSyncBlockedException
             val isOffline = blocked?.isOffline == true
-            val isAuthMissing = blocked?.isAuthSessionMissing == true
-            val detail = extractReadableSyncError(err)
-                .ifBlank { "Cloud sync could not be confirmed." }
+            val errorCode = blocked?.errorCode?.takeIf { it.isNotBlank() }
+                ?: extractFirestoreErrorCode(err)
+            val failedItems = blocked?.failedItems?.takeIf { it.isNotEmpty() }
+                ?: extractFailedItemsSummary(err)
+            val isAuthMissing = blocked?.isAuthSessionMissing == true ||
+                errorCode == "UNAUTHENTICATED" ||
+                errorCode == "AUTH_SESSION_MISSING"
             val latestPrefs = runCatching { prefsRepo.userPrefs.first() }.getOrDefault(currentPrefs)
             val updatedSummary = FirestoreFinanceRepository.computePendingSyncSummary(db, latestPrefs)
-            val isBn = latestPrefs.language.isBangla
-            val retryFeedback = if (isRetry) {
-                if (isBn) {
-                    "পুনরায় চেষ্টা (#$nextAttemptCount) ব্যর্থ: $detail"
+
+            // Only block logout if data is genuinely unsynced: if everything was already confirmed
+            // synced before this attempt and there are zero new edits/deletes, do not trap the user
+            // merely because the device went offline afterward.
+            val canProceedWithoutBlock = wasAlreadySyncedCleanly &&
+                isOffline &&
+                latestPrefs.firestorePendingDeletes.isEmpty()
+
+            if (!canProceedWithoutBlock) {
+                val detail = extractReadableSyncError(err)
+                    .ifBlank { "Cloud sync could not be confirmed." }
+                val isBn = latestPrefs.language.isBangla
+                val retryFeedback = if (isRetry) {
+                    if (isBn) {
+                        "পুনরায় চেষ্টা (#$nextAttemptCount) ব্যর্থ: $detail"
+                    } else {
+                        "Retry #$nextAttemptCount failed: $detail"
+                    }
                 } else {
-                    "Retry #$nextAttemptCount failed: $detail"
+                    ""
                 }
-            } else {
-                ""
-            }
-            _logoutGuardState.value = LogoutGuardState(
-                isSyncingBeforeLogout = false,
-                showWarningDialog = true,
-                isOfflineReason = isOffline,
-                isAuthSessionMissing = isAuthMissing,
-                errorDetail = detail,
-                retryFeedbackMessage = retryFeedback,
-                retryAttemptCount = nextAttemptCount,
-                pendingSummary = updatedSummary,
-                pendingAction = action
-            )
-            if (latestPrefs.notifSyncProblemEnabled) {
-                publishBackgroundTaskAlert(
-                    BackgroundTaskAlertRecord(
-                        id = BG_TASK_FIRESTORE_SYNC_ID,
-                        kind = if (isOffline) {
-                            BackgroundSyncAlertKind.LOGOUT_OFFLINE
-                        } else {
-                            BackgroundSyncAlertKind.LOGOUT_SYNC_INCOMPLETE
-                        },
-                        isWarning = true,
-                        timestampMillis = System.currentTimeMillis(),
-                        actionRoute = NotificationActionRoute.OPEN_SYNC_RETRY
-                    )
+                _logoutGuardState.value = LogoutGuardState(
+                    isSyncingBeforeLogout = false,
+                    showWarningDialog = true,
+                    isOfflineReason = isOffline,
+                    isAuthSessionMissing = isAuthMissing,
+                    errorCode = errorCode,
+                    errorDetail = detail,
+                    failedItems = failedItems,
+                    retryFeedbackMessage = retryFeedback,
+                    retryAttemptCount = nextAttemptCount,
+                    pendingSummary = updatedSummary,
+                    pendingAction = action
                 )
+                if (latestPrefs.notifSyncProblemEnabled) {
+                    publishBackgroundTaskAlert(
+                        BackgroundTaskAlertRecord(
+                            id = BG_TASK_FIRESTORE_SYNC_ID,
+                            kind = if (isOffline) {
+                                BackgroundSyncAlertKind.LOGOUT_OFFLINE
+                            } else {
+                                BackgroundSyncAlertKind.LOGOUT_SYNC_INCOMPLETE
+                            },
+                            isWarning = true,
+                            timestampMillis = System.currentTimeMillis(),
+                            actionRoute = NotificationActionRoute.OPEN_SYNC_RETRY,
+                            errorCode = errorCode,
+                            errorDetail = detail,
+                            failedItems = failedItems
+                        )
+                    )
+                }
+                return@launch
             }
-            return@launch
         }
 
         // Confirmed synced to Firestore! Now safely revoke auth and wipe personal local data from phone.
@@ -1244,10 +1440,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             "Sync confirmed. Signed out safely."
         }
         _logoutGuardState.value = LogoutGuardState()
+        _syncStatusDialogState.value = SyncStatusDialogState()
         driveAutoSyncDebounceJob?.cancel()
         driveAutoSyncDebounceJob = null
         centralSyncCoordinator.cancelForSignOut()
         clearBackgroundTaskAlert(BG_TASK_FIRESTORE_SYNC_ID)
+        AmarHisabNotificationManager.clearSyncProblemState(getApplication())
         cachedDriveAccessToken = null
         _pendingDriveConsent.value = null
         hasCheckedStartupDriveSync = false
@@ -1333,19 +1531,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     clearBackgroundTaskAlert(BG_TASK_FIRESTORE_SYNC_ID)
                     return
                 }
+                val cleanDetail = event.errorMessage.trim()
                 publishBackgroundTaskAlert(
                     BackgroundTaskAlertRecord(
                         id = BG_TASK_FIRESTORE_SYNC_ID,
                         kind = BackgroundSyncAlertKind.SYNC_FAILED,
                         isWarning = true,
                         timestampMillis = event.timestampMillis,
-                        actionRoute = NotificationActionRoute.OPEN_SYNC_RETRY
+                        actionRoute = NotificationActionRoute.OPEN_SYNC_RETRY,
+                        errorCode = event.errorCode,
+                        errorDetail = cleanDetail,
+                        failedItems = event.failedItems
                     )
                 )
                 AmarHisabNotificationManager.postSyncProblemNotificationIfNeeded(
                     context = getApplication(),
                     prefs = prefs,
-                    nowMillis = event.timestampMillis
+                    nowMillis = event.timestampMillis,
+                    errorDetail = cleanDetail
                 )
             }
         }
@@ -4428,19 +4631,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Serial 15: Sync Problem (failure only, localized across all supported languages, zero provider names)
+        // Serial 15: Sync Problem (failure only, localized across all supported languages with exact failure detail)
         if (prefs.notifSyncProblemEnabled) {
             backgroundTaskAlerts.values
                 .filter { it.isWarning }
                 .sortedByDescending { it.timestampMillis }
                 .forEach { bg ->
-                    val (title, subtitle) = when (bg.kind) {
+                    val (title, baseSubtitle) = when (bg.kind) {
                         BackgroundSyncAlertKind.SYNC_FAILED ->
                             batch1Strings.syncProblemNotifTitle to batch1Strings.syncProblemNotifBody
                         BackgroundSyncAlertKind.LOGOUT_OFFLINE ->
                             batch1Strings.logoutOfflineTitle to batch1Strings.logoutOfflineBody
                         BackgroundSyncAlertKind.LOGOUT_SYNC_INCOMPLETE ->
                             batch1Strings.logoutSyncIncompleteTitle to batch1Strings.logoutSyncIncompleteBody
+                    }
+                    val detailText = bg.errorDetail.trim()
+                    val subtitle = if (detailText.isNotBlank()) {
+                        "$baseSubtitle\n$detailText"
+                    } else {
+                        baseSubtitle
                     }
                     addUnique(
                         SmartAlert(

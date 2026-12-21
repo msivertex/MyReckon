@@ -11,12 +11,21 @@ import com.example.data.firebase.FirestoreManagedCategoryRecord
 import com.example.data.firebase.FirestorePendingStore
 import com.example.data.firebase.FirestoreReconcileMerger
 import com.example.data.firebase.FirestoreSavingsGoalRecord
+import com.example.data.firebase.FirestoreSyncFailureItem
 import com.example.data.firebase.FirestoreSyncGateway
 import com.example.data.firebase.FirestoreTransactionRecord
 import com.example.data.firebase.FirestoreUserProfile
 import com.example.data.firebase.LocalCentralStoreSnapshot
+import com.example.data.firebase.LogoutSyncBlockedException
+import com.example.data.firebase.OperationType
 import com.example.data.firebase.PersistedPendingSyncState
 import com.example.data.firebase.SyncConnectivityProvider
+import com.example.data.firebase.SyncFlushProgress
+import com.example.data.firebase.extractFailedItemsSummary
+import com.example.data.firebase.extractFirestoreErrorCode
+import com.example.data.firebase.extractReadableSyncError
+import com.example.data.firebase.handleFirestoreError
+import com.example.data.firebase.isTransientSyncError
 import com.example.data.local.AccountEntity
 import com.example.data.local.CategoryBudgetEntity
 import com.example.data.local.LoanEntity
@@ -472,5 +481,103 @@ class CentralFirestoreSyncUnitTest {
         assertTrue(merged.mergedManagedCategories.any { it.id == "cloud_custom" })
         assertEquals(40_000.0, merged.mergedMonthlyBudgetsByCurrency["BDT"] ?: 0.0, 0.01)
         assertEquals(250.0, merged.mergedMonthlyBudgetsByCurrency["KWD"] ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun flushBeforeSignOut_retriesTransientFailureWithProgress_andStopsFastOnPermissionDeniedWithFailedItems() = runBlocking {
+        val tempFile = File.createTempFile("sync_test_flush_retry", ".properties")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val store = DiskFilePendingStore(tempFile)
+            store.markPending(null)
+
+            // 1. Transient UNAVAILABLE fails once, then succeeds on attempt 2 inside flushBeforeSignOut
+            val transientGateway = FakeGateway(
+                failNextPushes = AtomicInteger(1),
+                failureMessage = "UNAVAILABLE: Backend temporarily unavailable"
+            )
+            val progressSteps = CopyOnWriteArrayList<SyncFlushProgress>()
+            val coordinator = CentralFirestoreSyncCoordinator(
+                scope = scope,
+                gateway = transientGateway,
+                pendingStore = store,
+                connectivity = SyncConnectivityProvider { true },
+                debounceMillis = 30L,
+                retryBackoffScheduleMillis = listOf(20L, 40L)
+            )
+
+            val flushRes = coordinator.flushBeforeSignOut(
+                timeoutMillis = 5_000L,
+                maxAttempts = 3,
+                onProgress = { progressSteps.add(it) }
+            )
+            assertTrue("Flush should recover automatically on transient failure", flushRes.isSuccess)
+            assertEquals(2, transientGateway.pushCount.get())
+            assertFalse("Pending flag must be cleared after confirmed flush", store.readState().hasPendingSync)
+            assertTrue("Progress callbacks should report retry attempt 2", progressSteps.any { it.attempt == 2 })
+
+            // 2. Deterministic PERMISSION_DENIED with per-item attribution stops immediately (no wasted retries)
+            store.markPending(null)
+            val failedItem = FirestoreSyncFailureItem(
+                collection = "transactions",
+                docId = "tx_9",
+                itemLabel = "Groceries",
+                errorCode = "PERMISSION_DENIED",
+                reason = "Missing or insufficient permissions"
+            )
+            val structuredErr = handleFirestoreError(
+                error = RuntimeException("PERMISSION_DENIED: Missing or insufficient permissions"),
+                operationType = OperationType.WRITE,
+                path = "users/uid_123/transactions/tx_9",
+                collectionName = "transactions",
+                itemLabel = "Groceries",
+                failedItems = listOf(failedItem)
+            )
+            // Calling handleFirestoreError again must NOT double-wrap
+            val wrappedAgain = handleFirestoreError(structuredErr, OperationType.WRITE, "users/uid_123")
+            assertTrue("handleFirestoreError must not double-wrap FirestoreSyncException", wrappedAgain === structuredErr)
+            assertEquals("PERMISSION_DENIED", extractFirestoreErrorCode(structuredErr))
+            assertFalse(isTransientSyncError(structuredErr))
+            assertTrue(extractReadableSyncError(structuredErr).contains("transactions/tx_9 (Groceries)"))
+            assertEquals(1, extractFailedItemsSummary(structuredErr).size)
+
+            val permCalls = AtomicInteger(0)
+            val permGateway = object : FirestoreSyncGateway {
+                override fun currentAuthenticatedUid(): String = "uid_123"
+                override suspend fun pushSnapshot(): Result<Unit> {
+                    permCalls.incrementAndGet()
+                    return Result.failure(structuredErr)
+                }
+                override suspend fun deleteDocumentByPathKey(docPathKey: String): Result<Unit> = Result.success(Unit)
+                override suspend fun reconcileOnSignIn(pendingDeleteKeys: Set<String>): Result<Int> = Result.success(0)
+            }
+            val permEvents = CopyOnWriteArrayList<BackgroundSyncEvent>()
+            val permCoord = CentralFirestoreSyncCoordinator(
+                scope = scope,
+                gateway = permGateway,
+                pendingStore = store,
+                connectivity = SyncConnectivityProvider { true },
+                onEvent = { permEvents.add(it) },
+                debounceMillis = 30L,
+                retryBackoffScheduleMillis = listOf(10_000L)
+            )
+
+            val permFlush = permCoord.flushBeforeSignOut(timeoutMillis = 5_000L, maxAttempts = 3)
+            assertTrue("Deterministic PERMISSION_DENIED must fail flush", permFlush.isFailure)
+            assertEquals("Must not waste retries on deterministic PERMISSION_DENIED", 1, permCalls.get())
+            val blocked = permFlush.exceptionOrNull() as? LogoutSyncBlockedException
+            assertNotNull(blocked)
+            assertEquals("PERMISSION_DENIED", blocked!!.errorCode)
+            assertEquals(1, blocked.failedItems.size)
+            assertTrue(blocked.failedItems.first().contains("transactions/tx_9 (Groceries)"))
+            assertTrue(store.readState().hasPendingSync)
+            val failEvent = permEvents.filterIsInstance<BackgroundSyncEvent.SyncFailed>().firstOrNull()
+            assertNotNull(failEvent)
+            assertEquals("PERMISSION_DENIED", failEvent!!.errorCode)
+            assertEquals(1, failEvent.failedItems.size)
+        } finally {
+            scope.cancel()
+            tempFile.delete()
+        }
     }
 }

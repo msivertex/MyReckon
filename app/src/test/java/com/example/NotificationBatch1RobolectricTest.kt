@@ -452,30 +452,47 @@ class NotificationBatch1RobolectricTest {
         )
 
         val prefsEnabled = prefsDisabled.copy(notifSyncProblemEnabled = true)
+        val firstErrorDetail = "PERMISSION_DENIED on transactions/tx_7 (Lunch): Missing permissions"
         val firstFailure = NotificationBatch1Triggers.postSyncProblemNotificationIfNeeded(
             context = app,
             prefs = prefsEnabled,
-            nowMillis = 1_000_000L
+            nowMillis = 1_000_000L,
+            errorDetail = firstErrorDetail
         )
-        assertNotNull("First sync failure must post friendly notification", firstFailure)
+        assertNotNull("First sync failure must post notification with exact error detail", firstFailure)
         assertEquals(NotificationCategory.SYNC_PROBLEM, firstFailure!!.category)
         assertEquals(NotificationActionRoute.OPEN_SYNC_RETRY, firstFailure.route)
         assertFalse(firstFailure.title.contains("Firebase", ignoreCase = true))
-        assertFalse(firstFailure.body.contains("Firebase", ignoreCase = true))
+        assertTrue(
+            "Notification body must include exact error code and failing item",
+            firstFailure.body.contains("PERMISSION_DENIED") && firstFailure.body.contains("transactions/tx_7")
+        )
 
         val throttled = NotificationBatch1Triggers.postSyncProblemNotificationIfNeeded(
             context = app,
             prefs = prefsEnabled,
-            nowMillis = 1_000_000L + 60_000L
+            nowMillis = 1_000_000L + 60_000L,
+            errorDetail = firstErrorDetail
         )
-        assertNull("Repeated sync failure within 15 min cooldown must be throttled", throttled)
+        assertNull("Repeated identical sync failure within 15 min cooldown must be throttled", throttled)
+
+        // A genuinely different error reason should immediately update the notification so user sees latest cause
+        val updatedError = NotificationBatch1Triggers.postSyncProblemNotificationIfNeeded(
+            context = app,
+            prefs = prefsEnabled,
+            nowMillis = 1_000_000L + 90_000L,
+            errorDetail = "UNAUTHENTICATED on accounts/acc_1: Token expired"
+        )
+        assertNotNull("Distinct sync error detail should update notification immediately", updatedError)
+        assertTrue(updatedError!!.body.contains("UNAUTHENTICATED"))
 
         // After sync succeeds, cooldown resets so a later genuine failure can notify again
         NotificationBatch1Triggers.clearSyncProblemState(app)
         val afterReset = NotificationBatch1Triggers.postSyncProblemNotificationIfNeeded(
             context = app,
             prefs = prefsEnabled,
-            nowMillis = 1_000_000L + 120_000L
+            nowMillis = 1_000_000L + 120_000L,
+            errorDetail = firstErrorDetail
         )
         assertNotNull("After clearSyncProblemState, a new genuine failure must notify again", afterReset)
     }
