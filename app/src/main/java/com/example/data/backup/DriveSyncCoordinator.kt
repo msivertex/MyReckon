@@ -1,5 +1,6 @@
 package com.example.data.backup
 
+import android.content.Context
 import com.example.data.local.AppDatabase
 import com.example.data.local.UserPreferencesRepository
 import kotlinx.coroutines.flow.first
@@ -68,7 +69,8 @@ class DriveSyncCoordinator(
         db: AppDatabase,
         prefsRepo: UserPreferencesRepository,
         forceRestore: Boolean = false,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        context: Context? = null
     ): DriveAutoRestoreOutcome {
         val prefs = prefsRepo.userPrefs.first()
         val isLocalEmpty = isDatabaseEmpty(db)
@@ -80,7 +82,7 @@ class DriveSyncCoordinator(
                     remote.updatedAtMillis > prefs.driveLastLocalModifiedAtMillis
 
                 if (shouldRestore) {
-                    val txCount = BackupManager.restoreFromJson(remote.plainJson, db, prefsRepo)
+                    val txCount = BackupManager.restoreFromJson(remote.plainJson, db, prefsRepo, context)
                     val stamp = remote.updatedAtMillis.takeIf { it > 0L } ?: nowMillis
                     prefsRepo.markDriveSynced(stamp, clearPending = true)
                     DriveAutoRestoreOutcome.Restored(

@@ -377,3 +377,80 @@ test("rejects shadow-field injection, immutable createdAt/userId mutation, futur
   await assertFails(accRef.update({ createdAt: new Date(1700000000000), updatedAt: nowDate() }));
   await assertFails(accRef.update({ userId: BOB, updatedAt: nowDate() }));
 });
+
+test("supports recurring bills, newer notification toggles, custom label translations, compressed custom avatar, and rejects app-lock PIN/security fields", async () => {
+  const aliceDb = dbFor(ALICE);
+  const profileRef = aliceDb.collection("users").doc(ALICE);
+
+  // Legacy profile without the new optional fields still succeeds
+  await assertSucceeds(profileRef.set(validProfile(ALICE)));
+
+  // Upgrading profile with recurring bills, 10 newer notification toggles, custom label translations, and bounded base64 avatar succeeds
+  await assertSucceeds(profileRef.update({
+    notifAppUpdateEnabled: false,
+    notifRecurringBillEnabled: true,
+    notifCategoryBudgetEnabled: false,
+    notifSyncProblemEnabled: true,
+    notifUnusualSpendEnabled: false,
+    notifLowWalletBalanceEnabled: true,
+    notifLowWalletBalanceThreshold: 2500.5,
+    notifSavingsGoalEnabled: false,
+    notifPeriodicSummaryEnabled: true,
+    notifBackupEnabled: false,
+    recurringBills: [
+      {
+        id: "bill_internet",
+        name: "Home Fiber Internet",
+        amount: 1200,
+        currencyCode: "BDT",
+        nextDueDateMillis: 1798000000000,
+        cycle: "MONTHLY",
+        isActive: true,
+      },
+    ],
+    customLabelTranslationsJson: JSON.stringify({
+      t: { "office lunch": { en: "Office Lunch", bn: "অফিস লাঞ্চ" } },
+      nt: ["custom shop"],
+    }),
+    customAvatarId: "",
+    customAvatarImageBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=",
+    updatedAt: nowDate(),
+  }));
+
+  // Negative threshold or oversized avatar/translations rejected
+  await assertFails(profileRef.update({
+    notifLowWalletBalanceThreshold: -50,
+    updatedAt: nowDate(),
+  }));
+  await assertFails(profileRef.update({
+    customAvatarImageBase64: "A".repeat(200001),
+    updatedAt: nowDate(),
+  }));
+  await assertFails(profileRef.update({
+    customLabelTranslationsJson: "A".repeat(120001),
+    updatedAt: nowDate(),
+  }));
+  await assertFails(profileRef.update({
+    recurringBills: Array.from({ length: 61 }, (_, i) => ({ id: `b_${i}` })),
+    updatedAt: nowDate(),
+  }));
+
+  // App-lock PIN / security fields MUST NEVER be allowed in Firestore
+  await assertFails(profileRef.update({
+    appLockEnabled: true,
+    updatedAt: nowDate(),
+  }));
+  await assertFails(profileRef.update({
+    appLockPin: "1234",
+    updatedAt: nowDate(),
+  }));
+  await assertFails(profileRef.update({
+    appLockCredentialHash: "hashed_secret",
+    updatedAt: nowDate(),
+  }));
+  await assertFails(profileRef.update({
+    biometricUnlockEnabled: true,
+    updatedAt: nowDate(),
+  }));
+});
+

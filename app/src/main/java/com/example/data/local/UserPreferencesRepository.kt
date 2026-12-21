@@ -1076,6 +1076,26 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun upsertRecurringBill(bill: RecurringBillItem) {
+        context.dataStore.edit { prefs ->
+            val current = RecurringBillItem.decodeListFromJson(prefs[Keys.RECURRING_BILLS_JSON] ?: "")
+            val updated = current.filterNot { it.id == bill.id } + bill
+            prefs[Keys.RECURRING_BILLS_JSON] = RecurringBillItem.encodeListToJson(updated)
+        }
+    }
+
+    suspend fun deleteRecurringBill(billId: String) {
+        context.dataStore.edit { prefs ->
+            val current = RecurringBillItem.decodeListFromJson(prefs[Keys.RECURRING_BILLS_JSON] ?: "")
+            val updated = current.filterNot { it.id == billId }
+            if (updated.isEmpty()) {
+                prefs.remove(Keys.RECURRING_BILLS_JSON)
+            } else {
+                prefs[Keys.RECURRING_BILLS_JSON] = RecurringBillItem.encodeListToJson(updated)
+            }
+        }
+    }
+
     suspend fun appendNotificationLogEntry(item: com.example.notifications.NotificationLogItem) {
         context.dataStore.edit { prefs ->
             val current = com.example.notifications.NotificationLogItem
@@ -1370,7 +1390,19 @@ class UserPreferencesRepository(private val context: Context) {
         notifLoanReminderHour: Int? = null,
         notifLoanReminderMinute: Int? = null,
         notifHighSpendAlertEnabled: Boolean? = null,
-        notifDailySpendLimit: Double? = null
+        notifDailySpendLimit: Double? = null,
+        notifAppUpdateEnabled: Boolean? = null,
+        notifRecurringBillEnabled: Boolean? = null,
+        notifCategoryBudgetEnabled: Boolean? = null,
+        notifSyncProblemEnabled: Boolean? = null,
+        notifUnusualSpendEnabled: Boolean? = null,
+        notifLowWalletBalanceEnabled: Boolean? = null,
+        notifLowWalletBalanceThreshold: Double? = null,
+        notifSavingsGoalEnabled: Boolean? = null,
+        notifPeriodicSummaryEnabled: Boolean? = null,
+        notifBackupEnabled: Boolean? = null,
+        recurringBills: List<RecurringBillItem>? = null,
+        customLabelTranslationsJson: String? = null
     ) {
         context.dataStore.edit { prefs ->
             if (!displayName.isNullOrBlank()) prefs[Keys.USER_NAME] = displayName.trim()
@@ -1490,6 +1522,38 @@ class UserPreferencesRepository(private val context: Context) {
             if (notifDailySpendLimit != null && notifDailySpendLimit >= 0.0) {
                 prefs[Keys.NOTIF_DAILY_SPEND_LIMIT] = notifDailySpendLimit
             }
+            if (notifAppUpdateEnabled != null) prefs[Keys.NOTIF_APP_UPDATE] = notifAppUpdateEnabled
+            if (notifRecurringBillEnabled != null) prefs[Keys.NOTIF_RECURRING_BILL] = notifRecurringBillEnabled
+            if (notifCategoryBudgetEnabled != null) prefs[Keys.NOTIF_CATEGORY_BUDGET] = notifCategoryBudgetEnabled
+            if (notifSyncProblemEnabled != null) prefs[Keys.NOTIF_SYNC_PROBLEM] = notifSyncProblemEnabled
+            if (notifUnusualSpendEnabled != null) prefs[Keys.NOTIF_UNUSUAL_SPEND] = notifUnusualSpendEnabled
+            if (notifLowWalletBalanceEnabled != null) prefs[Keys.NOTIF_LOW_WALLET_BALANCE] = notifLowWalletBalanceEnabled
+            if (notifLowWalletBalanceThreshold != null && notifLowWalletBalanceThreshold.isFinite() && notifLowWalletBalanceThreshold >= 0.0) {
+                prefs[Keys.NOTIF_LOW_WALLET_THRESHOLD] = notifLowWalletBalanceThreshold
+            }
+            if (notifSavingsGoalEnabled != null) prefs[Keys.NOTIF_SAVINGS_GOAL] = notifSavingsGoalEnabled
+            if (notifPeriodicSummaryEnabled != null) prefs[Keys.NOTIF_PERIODIC_SUMMARY] = notifPeriodicSummaryEnabled
+            if (notifBackupEnabled != null) prefs[Keys.NOTIF_BACKUP] = notifBackupEnabled
+            if (recurringBills != null) {
+                if (recurringBills.isEmpty()) {
+                    prefs.remove(Keys.RECURRING_BILLS_JSON)
+                } else {
+                    prefs[Keys.RECURRING_BILLS_JSON] = RecurringBillItem.encodeListToJson(recurringBills)
+                }
+            }
+            if (customLabelTranslationsJson != null) {
+                val cleaned = customLabelTranslationsJson.trim()
+                if (cleaned.isEmpty()) {
+                    prefs.remove(Keys.CUSTOM_LABEL_TRANSLATIONS_JSON)
+                } else {
+                    prefs[Keys.CUSTOM_LABEL_TRANSLATIONS_JSON] = cleaned
+                }
+            }
+        }
+        if (customLabelTranslationsJson != null) {
+            com.example.localization.CustomLabelLocalizationEngine.hydratePersistentTranslations(
+                customLabelTranslationsJson.trim()
+            )
         }
     }
 

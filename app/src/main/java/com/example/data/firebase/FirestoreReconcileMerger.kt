@@ -12,6 +12,8 @@ import com.example.data.model.ExpenseCategory
 import com.example.data.model.LoanType
 import com.example.data.model.ManagedCategoryItem
 import com.example.data.model.TransactionType
+import com.example.localization.CustomLabelLocalizationEngine
+import com.example.notifications.RecurringBillItem
 import kotlin.math.abs
 
 data class LocalCentralStoreSnapshot(
@@ -43,6 +45,8 @@ data class MergedCentralStoreResult(
     val mergedManagedCategories: List<ManagedCategoryItem>,
     val mergedDeletedCategoryIds: Set<String>,
     val mergedMonthlyBudgetsByCurrency: Map<String, Double>,
+    val mergedRecurringBills: List<RecurringBillItem> = emptyList(),
+    val mergedCustomLabelTranslationsJson: String = "",
     val shouldHydrateFullProfile: Boolean,
     val importedCloudItemCount: Int
 )
@@ -66,11 +70,26 @@ object FirestoreReconcileMerger {
         pendingDeleteKeys: Set<String> = emptySet(),
         nowMillis: Long = System.currentTimeMillis()
     ): MergedCentralStoreResult {
+        val localHasCustomNewerNotifPrefs = !local.prefs.notifAppUpdateEnabled ||
+            !local.prefs.notifRecurringBillEnabled ||
+            !local.prefs.notifCategoryBudgetEnabled ||
+            !local.prefs.notifSyncProblemEnabled ||
+            !local.prefs.notifUnusualSpendEnabled ||
+            !local.prefs.notifLowWalletBalanceEnabled ||
+            local.prefs.notifLowWalletBalanceThreshold > 0.0 ||
+            !local.prefs.notifSavingsGoalEnabled ||
+            !local.prefs.notifPeriodicSummaryEnabled ||
+            !local.prefs.notifBackupEnabled
+
         val localHasData = local.accounts.isNotEmpty() ||
             local.transactions.isNotEmpty() ||
             local.goals.isNotEmpty() ||
             local.loans.isNotEmpty() ||
-            local.categoryBudgets.isNotEmpty()
+            local.categoryBudgets.isNotEmpty() ||
+            local.prefs.recurringBills.isNotEmpty() ||
+            local.prefs.customLabelTranslationsJson.isNotBlank() ||
+            local.prefs.googleCustomAvatarUrl.isNotBlank() ||
+            localHasCustomNewerNotifPrefs
 
         val cloudHasData = cloud.accounts.isNotEmpty() ||
             cloud.transactions.isNotEmpty() ||
@@ -91,6 +110,8 @@ object FirestoreReconcileMerger {
                 mergedManagedCategories = local.prefs.managedCategoryOverrides,
                 mergedDeletedCategoryIds = local.prefs.deletedCategoryIds,
                 mergedMonthlyBudgetsByCurrency = local.prefs.monthlyBudgetsByCurrency,
+                mergedRecurringBills = local.prefs.recurringBills,
+                mergedCustomLabelTranslationsJson = local.prefs.customLabelTranslationsJson,
                 shouldHydrateFullProfile = false,
                 importedCloudItemCount = 0
             )
@@ -108,6 +129,8 @@ object FirestoreReconcileMerger {
                 mergedManagedCategories = local.prefs.managedCategoryOverrides,
                 mergedDeletedCategoryIds = local.prefs.deletedCategoryIds,
                 mergedMonthlyBudgetsByCurrency = local.prefs.monthlyBudgetsByCurrency,
+                mergedRecurringBills = local.prefs.recurringBills,
+                mergedCustomLabelTranslationsJson = local.prefs.customLabelTranslationsJson,
                 shouldHydrateFullProfile = false,
                 importedCloudItemCount = 0
             )
@@ -384,12 +407,35 @@ object FirestoreReconcileMerger {
             accountsToInsert.forEach { acc -> if (acc.id !in this) add(acc.id) }
         }.distinct()
 
+        // 9. Recurring Bills: keep all local bills intact; append cloud-only bills by id.
+        val localBillIds = local.prefs.recurringBills.map { it.id }.toSet()
+        val cloudBills = FirestorePayloadMapper.mapsToRecurringBills(cloud.profile?.recurringBills)
+        val cloudOnlyBills = cloudBills.filter { it.id !in localBillIds }
+        val mergedRecurringBills = (local.prefs.recurringBills + cloudOnlyBills)
+            .take(RecurringBillItem.MAX_STORED_BILLS)
+
+        // 10. Custom Label Translations: preserve local entries and merge cloud-only translations safely.
+        val localTranslations = local.prefs.customLabelTranslationsJson.trim()
+        val cloudTranslations = cloud.profile?.customLabelTranslationsJson?.trim().orEmpty()
+        val mergedCustomLabelTranslationsJson = when {
+            localTranslations.isBlank() -> cloudTranslations
+            cloudTranslations.isBlank() -> localTranslations
+            localTranslations == cloudTranslations -> localTranslations
+            else -> runCatching {
+                CustomLabelLocalizationEngine.mergeSerializedTranslations(
+                    localJson = localTranslations,
+                    cloudJson = cloudTranslations
+                )
+            }.getOrElse { localTranslations }
+        }
+
         val importedCount = accountsToInsert.size +
             transactionsToInsert.size +
             goalsToInsert.size +
             loansToInsert.size +
             budgetsToInsert.size +
-            cloudOnlyCategories.size
+            cloudOnlyCategories.size +
+            cloudOnlyBills.size
 
         return MergedCentralStoreResult(
             accountsToInsert = accountsToInsert,
@@ -401,6 +447,8 @@ object FirestoreReconcileMerger {
             mergedManagedCategories = mergedManagedCategories,
             mergedDeletedCategoryIds = mergedDeletedCategoryIds,
             mergedMonthlyBudgetsByCurrency = mergedCurrencyBudgets,
+            mergedRecurringBills = mergedRecurringBills,
+            mergedCustomLabelTranslationsJson = mergedCustomLabelTranslationsJson,
             shouldHydrateFullProfile = !localHasData,
             importedCloudItemCount = importedCount
         )

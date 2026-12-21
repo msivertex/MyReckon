@@ -2152,6 +2152,145 @@ object CustomLabelLocalizationEngine {
     }
 
     /**
+     * Merges two serialized persistent translation JSON payloads non-destructively.
+     * Local translations take precedence on identical `(seed, language)` collisions while
+     * cloud-only seeds, languages, and non-translatable markers are preserved.
+     */
+    fun mergeSerializedTranslations(localJson: String, cloudJson: String): String {
+        val cleanLocal = localJson.trim()
+        val cleanCloud = cloudJson.trim()
+        if (cleanLocal.isBlank()) return boundSerializedTranslations(cleanCloud)
+        if (cleanCloud.isBlank()) return boundSerializedTranslations(cleanLocal)
+        if (cleanLocal == cleanCloud) return boundSerializedTranslations(cleanLocal)
+
+        return runCatching {
+            val mergedEntries = LinkedHashMap<String, LinkedHashMap<String, String>>()
+            val mergedNonTranslatable = LinkedHashSet<String>()
+
+            fun ingest(raw: String, overwriteExisting: Boolean) {
+                val root = JSONObject(raw)
+                val transObj = root.optJSONObject("t")
+                if (transObj != null) {
+                    val keys = transObj.keys()
+                    while (keys.hasNext()) {
+                        val rawKey = keys.next()
+                        val seedKey = normalizeKey(rawKey)
+                        if (seedKey.isBlank()) continue
+                        val langObj = transObj.optJSONObject(rawKey) ?: continue
+                        val targetMap = mergedEntries.getOrPut(seedKey) { LinkedHashMap() }
+                        val langKeys = langObj.keys()
+                        while (langKeys.hasNext()) {
+                            val rawLc = langKeys.next()
+                            val lc = rawLc.trim().lowercase(Locale.ROOT)
+                            val value = sanitizeTranslatedLabel(langObj.optString(rawLc, ""))
+                            if (lc.isNotBlank() && value.isNotBlank()) {
+                                if (overwriteExisting || targetMap[lc].isNullOrBlank()) {
+                                    targetMap[lc] = value
+                                }
+                            }
+                        }
+                        if (targetMap.isEmpty()) mergedEntries.remove(seedKey)
+                    }
+                }
+                val ntArr = root.optJSONArray("nt")
+                if (ntArr != null) {
+                    for (i in 0 until ntArr.length()) {
+                        val key = normalizeKey(ntArr.optString(i, ""))
+                        if (key.isNotBlank() && key !in mergedEntries) {
+                            mergedNonTranslatable.add(key)
+                        }
+                    }
+                }
+            }
+
+            // Ingest cloud first, then local with overwrite so local edits always win
+            ingest(cleanCloud, overwriteExisting = false)
+            ingest(cleanLocal, overwriteExisting = true)
+            // Any seed that now has translations is no longer non-translatable
+            mergedNonTranslatable.removeAll(mergedEntries.keys)
+
+            encodeBoundedMap(mergedEntries, mergedNonTranslatable, maxChars = 100_000)
+        }.getOrElse { cleanLocal }
+    }
+
+    /**
+     * Ensures a serialized custom label translation cache is valid compact JSON within [maxChars]
+     * so Firestore profile writes never exceed rule string bounds.
+     */
+    fun boundSerializedTranslations(rawJson: String, maxChars: Int = 100_000): String {
+        val trimmed = rawJson.trim()
+        if (trimmed.isBlank()) return ""
+        if (trimmed.length <= maxChars) return trimmed
+        return runCatching {
+            val entries = LinkedHashMap<String, LinkedHashMap<String, String>>()
+            val nonTranslatable = LinkedHashSet<String>()
+            val root = JSONObject(trimmed)
+            val transObj = root.optJSONObject("t")
+            if (transObj != null) {
+                val keys = transObj.keys()
+                while (keys.hasNext()) {
+                    val rawKey = keys.next()
+                    val seedKey = normalizeKey(rawKey)
+                    if (seedKey.isBlank()) continue
+                    val langObj = transObj.optJSONObject(rawKey) ?: continue
+                    val map = LinkedHashMap<String, String>()
+                    val langKeys = langObj.keys()
+                    while (langKeys.hasNext()) {
+                        val rawLc = langKeys.next()
+                        val lc = rawLc.trim().lowercase(Locale.ROOT)
+                        val value = sanitizeTranslatedLabel(langObj.optString(rawLc, ""))
+                        if (lc.isNotBlank() && value.isNotBlank()) map[lc] = value
+                    }
+                    if (map.isNotEmpty()) entries[seedKey] = map
+                }
+            }
+            val ntArr = root.optJSONArray("nt")
+            if (ntArr != null) {
+                for (i in 0 until ntArr.length()) {
+                    val key = normalizeKey(ntArr.optString(i, ""))
+                    if (key.isNotBlank()) nonTranslatable.add(key)
+                }
+            }
+            encodeBoundedMap(entries, nonTranslatable, maxChars)
+        }.getOrDefault("")
+    }
+
+    private fun encodeBoundedMap(
+        entries: LinkedHashMap<String, LinkedHashMap<String, String>>,
+        nonTranslatable: LinkedHashSet<String>,
+        maxChars: Int
+    ): String {
+        if (entries.isEmpty() && nonTranslatable.isEmpty()) return ""
+        var entryLimit = minOf(entries.size, MAX_PERSISTENT_ENTRIES)
+        var ntLimit = minOf(nonTranslatable.size, MAX_PERSISTENT_ENTRIES)
+        val entryList = entries.entries.toList()
+        val ntList = nonTranslatable.toList()
+
+        while (true) {
+            val root = JSONObject()
+            val transObj = JSONObject()
+            entryList.takeLast(entryLimit).forEach { (seedKey, langMap) ->
+                val langObj = JSONObject()
+                langMap.forEach { (lc, value) -> langObj.put(lc, value) }
+                if (langObj.length() > 0) transObj.put(seedKey, langObj)
+            }
+            root.put("t", transObj)
+            val ntArr = JSONArray()
+            ntList.takeLast(ntLimit).forEach { ntArr.put(it) }
+            root.put("nt", ntArr)
+            val encoded = root.toString()
+            if (encoded.length <= maxChars || (entryLimit == 0 && ntLimit == 0)) {
+                return if (encoded.length <= maxChars) encoded else ""
+            }
+            if (entryLimit > 0) {
+                entryLimit = (entryLimit * 3) / 4
+            } else {
+                ntLimit = (ntLimit * 3) / 4
+            }
+        }
+    }
+
+    /**
      * Merges a batch of online English-pivot translation results into the unified persistent cache.
      * - Items with `hasClearMeaning == true` store canonical English + all returned locale strings.
      * - Items with `hasClearMeaning == false` (proper nouns, personal names, shop names) are marked

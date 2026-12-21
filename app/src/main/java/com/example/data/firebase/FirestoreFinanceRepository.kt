@@ -29,6 +29,9 @@ import com.example.data.model.StartOfWeek
 import com.example.data.model.SubcategoryOption
 import com.example.data.model.TransactionType
 import com.example.localization.AppLanguage
+import com.example.localization.CustomLabelLocalizationEngine
+import com.example.notifications.RecurringBillCycle
+import com.example.notifications.RecurringBillItem
 import com.example.notifications.VoiceAlertHonorific
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Firebase
@@ -66,6 +69,7 @@ data class PendingSyncSummary(
     val loansCount: Int = 0,
     val budgetsCount: Int = 0,
     val customCategoriesCount: Int = 0,
+    val recurringBillsCount: Int = 0,
     val pendingDeletesCount: Int = 0,
     val hasProfileCustomizationChanges: Boolean = false
 ) {
@@ -76,6 +80,7 @@ data class PendingSyncSummary(
             loansCount +
             budgetsCount +
             customCategoriesCount +
+            recurringBillsCount +
             pendingDeletesCount +
             if (hasProfileCustomizationChanges) 1 else 0
 
@@ -104,6 +109,10 @@ data class PendingSyncSummary(
         if (customCategoriesCount > 0) {
             parts += if (isBangla) "${customCategoriesCount}টি ক্যাটাগরি"
             else if (customCategoriesCount == 1) "1 category" else "$customCategoriesCount categories"
+        }
+        if (recurringBillsCount > 0) {
+            parts += if (isBangla) "${recurringBillsCount}টি নিয়মিত বিল"
+            else if (recurringBillsCount == 1) "1 recurring bill" else "$recurringBillsCount recurring bills"
         }
         if (pendingDeletesCount > 0) {
             parts += if (isBangla) "${pendingDeletesCount}টি মুছে ফেলা আইটেম"
@@ -152,6 +161,7 @@ data class FirestoreUserProfile(
     val colourTheme: String? = null,
     val customThemeColorArgb: Long? = null,
     val customAvatarId: String? = null,
+    val customAvatarImageBase64: String? = null,
     val hideBalances: Boolean? = null,
     val enableSubcategories: Boolean? = null,
     val autoOpenKeypad: Boolean? = null,
@@ -171,6 +181,18 @@ data class FirestoreUserProfile(
     val notifLoanReminderMinute: Int? = null,
     val notifHighSpendAlertEnabled: Boolean? = null,
     val notifDailySpendLimit: Double? = null,
+    val notifAppUpdateEnabled: Boolean? = null,
+    val notifRecurringBillEnabled: Boolean? = null,
+    val notifCategoryBudgetEnabled: Boolean? = null,
+    val notifSyncProblemEnabled: Boolean? = null,
+    val notifUnusualSpendEnabled: Boolean? = null,
+    val notifLowWalletBalanceEnabled: Boolean? = null,
+    val notifLowWalletBalanceThreshold: Double? = null,
+    val notifSavingsGoalEnabled: Boolean? = null,
+    val notifPeriodicSummaryEnabled: Boolean? = null,
+    val notifBackupEnabled: Boolean? = null,
+    val recurringBills: List<Map<String, Any>>? = null,
+    val customLabelTranslationsJson: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -342,6 +364,67 @@ object FirestorePayloadMapper {
         return if (trimmed.length >= 2) trimmed else "en"
     }
 
+    fun recurringBillsToMaps(bills: List<RecurringBillItem>): List<Map<String, Any>> =
+        bills
+            .filter { it.id.isNotBlank() && it.name.isNotBlank() && it.nextDueDateMillis > 0L }
+            .distinctBy { it.id }
+            .take(RecurringBillItem.MAX_STORED_BILLS)
+            .map { bill ->
+                mapOf<String, Any>(
+                    "id" to bill.id.trim().take(80),
+                    "name" to bill.name.trim().take(160),
+                    "amount" to safeNonNegativeDouble(bill.amount),
+                    "currencyCode" to safeCurrencyCode(bill.currencyCode),
+                    "nextDueDateMillis" to bill.nextDueDateMillis.coerceAtLeast(1L),
+                    "cycle" to bill.cycle.name,
+                    "isActive" to bill.isActive
+                )
+            }
+
+    fun mapsToRecurringBills(raw: List<Map<String, Any>>?): List<RecurringBillItem> {
+        if (raw.isNullOrEmpty()) return emptyList()
+        return raw.mapNotNull { entry ->
+            val id = (entry["id"] as? String)?.trim().orEmpty()
+            val name = (entry["name"] as? String)?.trim().orEmpty()
+            val due = (entry["nextDueDateMillis"] as? Number)?.toLong() ?: 0L
+            if (id.isBlank() || name.isBlank() || due <= 0L) return@mapNotNull null
+            val amount = ((entry["amount"] as? Number)?.toDouble() ?: 0.0)
+                .takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            val currencyCode = safeCurrencyCode((entry["currencyCode"] as? String).orEmpty())
+            val cycle = RecurringBillCycle.fromWireName(entry["cycle"] as? String)
+            val isActive = (entry["isActive"] as? Boolean) ?: true
+            RecurringBillItem(
+                id = id.take(80),
+                name = name.take(160),
+                amount = amount,
+                currencyCode = currencyCode,
+                nextDueDateMillis = due,
+                cycle = cycle,
+                isActive = isActive
+            )
+        }.distinctBy { it.id }.take(RecurringBillItem.MAX_STORED_BILLS)
+    }
+
+    private fun safeCustomLabelTranslationsJson(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return ""
+        return if (trimmed.length <= 100_000) {
+            trimmed
+        } else {
+            runCatching {
+                CustomLabelLocalizationEngine.boundSerializedTranslations(trimmed, maxChars = 100_000)
+            }.getOrDefault("")
+        }
+    }
+
+    private fun syncableCustomAvatarBase64(rawAvatarUrl: String): String {
+        if (!AvatarSyncCodec.isLocalAvatarPath(rawAvatarUrl)) return ""
+        return when (val encoded = AvatarSyncCodec.encodeLocalAvatarToBase64(rawAvatarUrl)) {
+            is AvatarSyncCodec.EncodeResult.Encoded -> encoded.base64Jpeg
+            else -> ""
+        }
+    }
+
     private fun profileSharedFields(prefs: UserPrefs): Map<String, Any> {
         val normalizedBudgets = cleanCurrencyBudgetsMap(prefs.monthlyBudgetsByCurrency)
         return mapOf(
@@ -365,6 +448,7 @@ object FirestorePayloadMapper {
             "colourTheme" to prefs.colourTheme.name.ifBlank { AppColourTheme.SKY_CYAN.name }.take(40),
             "customThemeColorArgb" to (prefs.customThemeColorArgb or 0xFF000000L),
             "customAvatarId" to syncableCustomAvatarId(prefs.googleCustomAvatarUrl),
+            "customAvatarImageBase64" to syncableCustomAvatarBase64(prefs.googleCustomAvatarUrl),
             "hideBalances" to prefs.hideBalances,
             "enableSubcategories" to prefs.enableSubcategories,
             "autoOpenKeypad" to prefs.autoOpenKeypad,
@@ -383,7 +467,19 @@ object FirestorePayloadMapper {
             "notifLoanReminderHour" to prefs.notifLoanReminderHour.coerceIn(0, 23),
             "notifLoanReminderMinute" to prefs.notifLoanReminderMinute.coerceIn(0, 59),
             "notifHighSpendAlertEnabled" to prefs.notifHighSpendAlertEnabled,
-            "notifDailySpendLimit" to safeNonNegativeDouble(prefs.notifDailySpendLimit)
+            "notifDailySpendLimit" to safeNonNegativeDouble(prefs.notifDailySpendLimit),
+            "notifAppUpdateEnabled" to prefs.notifAppUpdateEnabled,
+            "notifRecurringBillEnabled" to prefs.notifRecurringBillEnabled,
+            "notifCategoryBudgetEnabled" to prefs.notifCategoryBudgetEnabled,
+            "notifSyncProblemEnabled" to prefs.notifSyncProblemEnabled,
+            "notifUnusualSpendEnabled" to prefs.notifUnusualSpendEnabled,
+            "notifLowWalletBalanceEnabled" to prefs.notifLowWalletBalanceEnabled,
+            "notifLowWalletBalanceThreshold" to safeNonNegativeDouble(prefs.notifLowWalletBalanceThreshold),
+            "notifSavingsGoalEnabled" to prefs.notifSavingsGoalEnabled,
+            "notifPeriodicSummaryEnabled" to prefs.notifPeriodicSummaryEnabled,
+            "notifBackupEnabled" to prefs.notifBackupEnabled,
+            "recurringBills" to recurringBillsToMaps(prefs.recurringBills),
+            "customLabelTranslationsJson" to safeCustomLabelTranslationsJson(prefs.customLabelTranslationsJson)
         )
     }
 
@@ -394,15 +490,21 @@ object FirestorePayloadMapper {
         "categoryOrderTransfer", "categorySortMode", "deletedCategoryIds",
         "homeSectionOrder", "hiddenHomeSections", "homeLayoutStyle",
         "languageCode", "themeMode", "colourTheme", "customThemeColorArgb",
-        "customAvatarId", "hideBalances", "enableSubcategories",
-        "autoOpenKeypad", "defaultAccountId", "startOfWeek",
-        "hapticFeedbackEnabled", "notifBudgetAlerts", "notifCreditAlerts",
-        "notifLoanReminders", "notifDailyReminderEnabled",
+        "customAvatarId", "customAvatarImageBase64", "hideBalances",
+        "enableSubcategories", "autoOpenKeypad", "defaultAccountId",
+        "startOfWeek", "hapticFeedbackEnabled", "notifBudgetAlerts",
+        "notifCreditAlerts", "notifLoanReminders", "notifDailyReminderEnabled",
         "notifDailyReminderHour", "notifDailyReminderMinute",
         "voiceAlertEnabled", "voiceAlertHonorific",
         "notifLoanDayBeforeEnabled", "notifLoanReminderHour",
         "notifLoanReminderMinute", "notifHighSpendAlertEnabled",
-        "notifDailySpendLimit", "createdAt", "updatedAt"
+        "notifDailySpendLimit", "notifAppUpdateEnabled",
+        "notifRecurringBillEnabled", "notifCategoryBudgetEnabled",
+        "notifSyncProblemEnabled", "notifUnusualSpendEnabled",
+        "notifLowWalletBalanceEnabled", "notifLowWalletBalanceThreshold",
+        "notifSavingsGoalEnabled", "notifPeriodicSummaryEnabled",
+        "notifBackupEnabled", "recurringBills",
+        "customLabelTranslationsJson", "createdAt", "updatedAt"
     )
 
     fun profileCreateMap(uid: String, prefs: UserPrefs): Map<String, Any> = buildMap {
@@ -768,10 +870,46 @@ object FirestorePayloadMapper {
             profile.colourTheme != null ||
             profile.customThemeColorArgb != null ||
             !profile.customAvatarId.isNullOrBlank() ||
+            !profile.customAvatarImageBase64.isNullOrBlank() ||
             profile.hideBalances == true ||
             profile.startOfWeek != null ||
             profile.voiceAlertEnabled == true ||
-            (profile.notifDailySpendLimit ?: 0.0) > 0.0
+            (profile.notifDailySpendLimit ?: 0.0) > 0.0 ||
+            profile.notifAppUpdateEnabled == false ||
+            profile.notifRecurringBillEnabled == false ||
+            profile.notifCategoryBudgetEnabled == false ||
+            profile.notifSyncProblemEnabled == false ||
+            profile.notifUnusualSpendEnabled == false ||
+            profile.notifLowWalletBalanceEnabled == false ||
+            (profile.notifLowWalletBalanceThreshold ?: 0.0) > 0.0 ||
+            profile.notifSavingsGoalEnabled == false ||
+            profile.notifPeriodicSummaryEnabled == false ||
+            profile.notifBackupEnabled == false ||
+            !profile.recurringBills.isNullOrEmpty() ||
+            !profile.customLabelTranslationsJson.isNullOrBlank()
+    }
+
+    fun resolveRestoredAvatarUrl(
+        cloudProfile: FirestoreUserProfile?,
+        context: Context?
+    ): String? {
+        if (cloudProfile == null) return null
+        val portableId = cloudProfile.customAvatarId?.trim()
+        if (!portableId.isNullOrBlank()) return portableId
+        val base64 = cloudProfile.customAvatarImageBase64?.trim()
+        if (!base64.isNullOrBlank() && context != null) {
+            AvatarSyncCodec.restoreBase64AvatarToLocalFile(
+                context = context,
+                base64Jpeg = base64,
+                filePrefix = "google_avatar_"
+            )?.let { return it }
+        }
+        // Only clear local custom avatar if cloud explicitly synced BOTH fields as empty.
+        return if (cloudProfile.customAvatarId != null && cloudProfile.customAvatarImageBase64 != null) {
+            ""
+        } else {
+            null
+        }
     }
 
     suspend fun hydrateCloudProfileIntoPrefs(
@@ -779,7 +917,8 @@ object FirestorePayloadMapper {
         cloudProfile: FirestoreUserProfile?,
         cloudCategories: List<FirestoreManagedCategoryRecord>,
         cloudAccounts: List<FirestoreAccountRecord>,
-        fallbackDisplayName: String
+        fallbackDisplayName: String,
+        context: Context? = null
     ) {
         val restoredCategories = cloudCategories
             .sortedBy { it.sortOrder }
@@ -813,6 +952,9 @@ object FirestorePayloadMapper {
         val parsedHonorific = cloudProfile?.voiceAlertHonorific?.takeIf { it.isNotBlank() }?.let {
             VoiceAlertHonorific.fromCode(it)
         }
+        val restoredBills = cloudProfile?.recurringBills?.let { mapsToRecurringBills(it) }
+        val restoredAvatarUrl = resolveRestoredAvatarUrl(cloudProfile, context)
+        val restoredTranslations = cloudProfile?.customLabelTranslationsJson?.takeIf { it.isNotBlank() }
 
         prefsRepo.applyCloudProfileCustomizations(
             displayName = cloudProfile?.displayName?.ifBlank { fallbackDisplayName },
@@ -835,7 +977,7 @@ object FirestorePayloadMapper {
             themeMode = parsedThemeMode,
             colourTheme = parsedColourTheme,
             customThemeColorArgb = cloudProfile?.customThemeColorArgb,
-            googleCustomAvatarUrl = cloudProfile?.customAvatarId,
+            googleCustomAvatarUrl = restoredAvatarUrl,
             hideBalances = cloudProfile?.hideBalances,
             enableSubcategories = cloudProfile?.enableSubcategories,
             autoOpenKeypad = cloudProfile?.autoOpenKeypad,
@@ -854,7 +996,19 @@ object FirestorePayloadMapper {
             notifLoanReminderHour = cloudProfile?.notifLoanReminderHour,
             notifLoanReminderMinute = cloudProfile?.notifLoanReminderMinute,
             notifHighSpendAlertEnabled = cloudProfile?.notifHighSpendAlertEnabled,
-            notifDailySpendLimit = cloudProfile?.notifDailySpendLimit
+            notifDailySpendLimit = cloudProfile?.notifDailySpendLimit,
+            notifAppUpdateEnabled = cloudProfile?.notifAppUpdateEnabled,
+            notifRecurringBillEnabled = cloudProfile?.notifRecurringBillEnabled,
+            notifCategoryBudgetEnabled = cloudProfile?.notifCategoryBudgetEnabled,
+            notifSyncProblemEnabled = cloudProfile?.notifSyncProblemEnabled,
+            notifUnusualSpendEnabled = cloudProfile?.notifUnusualSpendEnabled,
+            notifLowWalletBalanceEnabled = cloudProfile?.notifLowWalletBalanceEnabled,
+            notifLowWalletBalanceThreshold = cloudProfile?.notifLowWalletBalanceThreshold,
+            notifSavingsGoalEnabled = cloudProfile?.notifSavingsGoalEnabled,
+            notifPeriodicSummaryEnabled = cloudProfile?.notifPeriodicSummaryEnabled,
+            notifBackupEnabled = cloudProfile?.notifBackupEnabled,
+            recurringBills = restoredBills,
+            customLabelTranslationsJson = restoredTranslations
         )
     }
 }
@@ -1709,27 +1863,43 @@ class FirestoreFinanceRepository(context: Context) {
                     cloudProfile = cloudSnapshot.profile,
                     cloudCategories = cloudSnapshot.categories,
                     cloudAccounts = cloudSnapshot.accounts,
-                    fallbackDisplayName = currentPrefs.userName
+                    fallbackDisplayName = currentPrefs.userName,
+                    context = appContext
                 )
             } else {
                 // Non-destructive prefs merge: preserve local settings & newer local customizations,
-                // only appending cloud-only categories, account order entries, and missing currency budgets.
+                // only appending cloud-only categories, account order entries, missing currency budgets,
+                // recurring bills, translations, and a cloud custom avatar if local has none.
+                val cloudOnlyAvatar = if (currentPrefs.googleCustomAvatarUrl.isBlank()) {
+                    FirestorePayloadMapper.resolveRestoredAvatarUrl(cloudSnapshot.profile, appContext)
+                        ?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
                 val needsPrefsUpdate = merged.mergedManagedCategories != currentPrefs.managedCategoryOverrides ||
                     merged.mergedDeletedCategoryIds != currentPrefs.deletedCategoryIds ||
                     merged.mergedAccountOrder != currentPrefs.accountOrder ||
-                    merged.mergedMonthlyBudgetsByCurrency != currentPrefs.monthlyBudgetsByCurrency
+                    merged.mergedMonthlyBudgetsByCurrency != currentPrefs.monthlyBudgetsByCurrency ||
+                    merged.mergedRecurringBills != currentPrefs.recurringBills ||
+                    merged.mergedCustomLabelTranslationsJson != currentPrefs.customLabelTranslationsJson ||
+                    cloudOnlyAvatar != null
                 if (needsPrefsUpdate) {
                     prefsRepo.applyCloudProfileCustomizations(
                         accountOrder = merged.mergedAccountOrder.takeIf { it.isNotEmpty() },
                         managedCategoryOverrides = merged.mergedManagedCategories,
                         deletedCategoryIds = merged.mergedDeletedCategoryIds,
-                        monthlyBudgetsByCurrency = merged.mergedMonthlyBudgetsByCurrency.takeIf { it.isNotEmpty() }
+                        monthlyBudgetsByCurrency = merged.mergedMonthlyBudgetsByCurrency.takeIf { it.isNotEmpty() },
+                        googleCustomAvatarUrl = cloudOnlyAvatar,
+                        recurringBills = merged.mergedRecurringBills.takeIf { it != currentPrefs.recurringBills },
+                        customLabelTranslationsJson = merged.mergedCustomLabelTranslationsJson
+                            .takeIf { it != currentPrefs.customLabelTranslationsJson }
                     )
                 }
             }
 
             // Always push converged store back up when local had data or when cloud was empty,
-            // so newer local entries are immediately persisted to Firestore as well.
+            // so newer local entries (and any new fields absent in legacy cloud docs) are immediately
+            // persisted to Firestore without losing local values.
             if (!merged.shouldHydrateFullProfile) {
                 val refreshedPrefs = prefsRepo.userPrefs.first()
                 pushCentralStoreSnapshot(roomDb, refreshedPrefs).getOrThrow()
@@ -1859,14 +2029,27 @@ class FirestoreFinanceRepository(context: Context) {
             val loansCount = roomDb.loanDao().getAllLoansOnce().size
             val budgetsCount = roomDb.categoryBudgetDao().getAllCategoryBudgetsOnce().size
             val customCategoriesCount = prefs.managedCategoryOverrides.size
+            val recurringBillsCount = prefs.recurringBills.size
             val pendingDeletesCount = prefs.firestorePendingDeletes.size
+            val hasCustomNewerNotifPrefs = !prefs.notifAppUpdateEnabled ||
+                !prefs.notifRecurringBillEnabled ||
+                !prefs.notifCategoryBudgetEnabled ||
+                !prefs.notifSyncProblemEnabled ||
+                !prefs.notifUnusualSpendEnabled ||
+                !prefs.notifLowWalletBalanceEnabled ||
+                prefs.notifLowWalletBalanceThreshold > 0.0 ||
+                !prefs.notifSavingsGoalEnabled ||
+                !prefs.notifPeriodicSummaryEnabled ||
+                !prefs.notifBackupEnabled
             val hasProfileChanges = prefs.firestorePendingSync ||
                 prefs.userName.isNotBlank() ||
                 prefs.accountOrder.isNotEmpty() ||
                 prefs.monthlyBudgetsByCurrency.isNotEmpty() ||
                 prefs.deletedCategoryIds.isNotEmpty() ||
                 prefs.hiddenHomeSections.isNotEmpty() ||
-                prefs.googleCustomAvatarUrl.isNotBlank()
+                prefs.googleCustomAvatarUrl.isNotBlank() ||
+                prefs.customLabelTranslationsJson.isNotBlank() ||
+                hasCustomNewerNotifPrefs
             PendingSyncSummary(
                 accountsCount = accountsCount,
                 transactionsCount = transactionsCount,
@@ -1874,6 +2057,7 @@ class FirestoreFinanceRepository(context: Context) {
                 loansCount = loansCount,
                 budgetsCount = budgetsCount,
                 customCategoriesCount = customCategoriesCount,
+                recurringBillsCount = recurringBillsCount,
                 pendingDeletesCount = pendingDeletesCount,
                 hasProfileCustomizationChanges = hasProfileChanges
             )

@@ -39,9 +39,18 @@ import com.example.data.model.LoanType
 import com.example.data.model.ManagedCategoryItem
 import com.example.data.model.SubcategoryOption
 import com.example.data.model.TransactionType
+import android.graphics.Bitmap
+import android.net.Uri
+import com.example.data.backup.BackupManager
+import com.example.data.firebase.AvatarSyncCodec
+import com.example.data.firebase.FirestoreFinanceRepository
 import com.example.localization.AppLanguage
+import com.example.localization.CustomLabelLocalizationEngine
 import com.example.notifications.NotificationCategory
+import com.example.notifications.RecurringBillCycle
+import com.example.notifications.RecurringBillItem
 import com.example.ui.viewmodel.MainViewModel
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -136,6 +145,7 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
         var cloudBudgets: List<FirestoreCategoryBudgetRecord> = emptyList()
         var cloudCategories: List<FirestoreManagedCategoryRecord> = emptyList()
         var cloudProfile: FirestoreUserProfile? = null
+        var lastUploadedProfilePayload: Map<String, Any>? = null
 
         override fun currentAuthenticatedUid(): String? = uid
 
@@ -241,6 +251,7 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
                 )
             }
             val map = FirestorePayloadMapper.profileUpdateMap(currentPrefs)
+            lastUploadedProfilePayload = map
             cloudProfile = FirestoreUserProfile(
                 userId = uid.orEmpty(),
                 displayName = map["displayName"] as? String ?: "",
@@ -263,8 +274,21 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
                 colourTheme = map["colourTheme"] as? String,
                 customThemeColorArgb = map["customThemeColorArgb"] as? Long,
                 customAvatarId = map["customAvatarId"] as? String,
+                customAvatarImageBase64 = map["customAvatarImageBase64"] as? String,
                 hideBalances = map["hideBalances"] as? Boolean,
-                enableSubcategories = map["enableSubcategories"] as? Boolean
+                enableSubcategories = map["enableSubcategories"] as? Boolean,
+                notifAppUpdateEnabled = map["notifAppUpdateEnabled"] as? Boolean,
+                notifRecurringBillEnabled = map["notifRecurringBillEnabled"] as? Boolean,
+                notifCategoryBudgetEnabled = map["notifCategoryBudgetEnabled"] as? Boolean,
+                notifSyncProblemEnabled = map["notifSyncProblemEnabled"] as? Boolean,
+                notifUnusualSpendEnabled = map["notifUnusualSpendEnabled"] as? Boolean,
+                notifLowWalletBalanceEnabled = map["notifLowWalletBalanceEnabled"] as? Boolean,
+                notifLowWalletBalanceThreshold = (map["notifLowWalletBalanceThreshold"] as? Number)?.toDouble(),
+                notifSavingsGoalEnabled = map["notifSavingsGoalEnabled"] as? Boolean,
+                notifPeriodicSummaryEnabled = map["notifPeriodicSummaryEnabled"] as? Boolean,
+                notifBackupEnabled = map["notifBackupEnabled"] as? Boolean,
+                recurringBills = @Suppress("UNCHECKED_CAST") (map["recurringBills"] as? List<Map<String, Any>>),
+                customLabelTranslationsJson = map["customLabelTranslationsJson"] as? String
             )
             return Result.success(Unit)
         }
@@ -311,9 +335,35 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
                     cloudProfile = cloudProfile,
                     cloudCategories = cloudCategories,
                     cloudAccounts = cloudAccounts,
-                    fallbackDisplayName = currentPrefs.userName
+                    fallbackDisplayName = currentPrefs.userName,
+                    context = app
                 )
             } else {
+                val cloudOnlyAvatar = if (currentPrefs.googleCustomAvatarUrl.isBlank()) {
+                    FirestorePayloadMapper.resolveRestoredAvatarUrl(cloudProfile, app)
+                        ?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+                val needsPrefsUpdate = merged.mergedManagedCategories != currentPrefs.managedCategoryOverrides ||
+                    merged.mergedDeletedCategoryIds != currentPrefs.deletedCategoryIds ||
+                    merged.mergedAccountOrder != currentPrefs.accountOrder ||
+                    merged.mergedMonthlyBudgetsByCurrency != currentPrefs.monthlyBudgetsByCurrency ||
+                    merged.mergedRecurringBills != currentPrefs.recurringBills ||
+                    merged.mergedCustomLabelTranslationsJson != currentPrefs.customLabelTranslationsJson ||
+                    cloudOnlyAvatar != null
+                if (needsPrefsUpdate) {
+                    prefsRepo.applyCloudProfileCustomizations(
+                        accountOrder = merged.mergedAccountOrder.takeIf { it.isNotEmpty() },
+                        managedCategoryOverrides = merged.mergedManagedCategories,
+                        deletedCategoryIds = merged.mergedDeletedCategoryIds,
+                        monthlyBudgetsByCurrency = merged.mergedMonthlyBudgetsByCurrency.takeIf { it.isNotEmpty() },
+                        googleCustomAvatarUrl = cloudOnlyAvatar,
+                        recurringBills = merged.mergedRecurringBills.takeIf { it != currentPrefs.recurringBills },
+                        customLabelTranslationsJson = merged.mergedCustomLabelTranslationsJson
+                            .takeIf { it != currentPrefs.customLabelTranslationsJson }
+                    )
+                }
                 pushSnapshot()
             }
             return Result.success(merged.importedCloudItemCount)
@@ -941,4 +991,300 @@ class LogoutSafeguardAndGuestIsolationRobolectricTest {
         assertEquals(1, baseGateway.cloudTransactions.size)
         assertEquals("Coffee Shop", baseGateway.cloudTransactions.first().title)
     }
+
+    private fun createTempLocalAvatarFile(fileName: String): File {
+        val dir = File(app.filesDir, "avatars").apply { mkdirs() }
+        val file = File(dir, fileName)
+        val bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(0xFF0284C7.toInt())
+        file.outputStream().use { out ->
+            bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        }
+        bmp.recycle()
+        return file
+    }
+
+    @Test
+    fun logoutAndReLogin_restoresRecurringBillsNewerNotifTogglesTranslationsAndCustomAvatar_andNeverSyncsAppLockPin() = runBlocking {
+        prefsRepo.linkGoogleAccount("Shariful Islam", "shariful@example.com", "https://example.com/photo.jpg")
+        val vm = createViewModel()
+        val gateway = InMemoryCloudGateway()
+        vm.configureCentralSyncForTesting(
+            gateway = gateway,
+            connectivity = SyncConnectivityProvider { true },
+            debounceMillis = 60_000L
+        )
+
+        // 1) Recurring bills (all fields)
+        val bill1 = RecurringBillItem(
+            id = "bill_wifi",
+            name = "Home Fiber",
+            amount = 1500.0,
+            currencyCode = "BDT",
+            nextDueDateMillis = 1799000000000L,
+            cycle = RecurringBillCycle.MONTHLY,
+            isActive = true
+        )
+        val bill2 = RecurringBillItem(
+            id = "bill_domain",
+            name = "Cloud Domain",
+            amount = 14.99,
+            currencyCode = "USD",
+            nextDueDateMillis = 1805000000000L,
+            cycle = RecurringBillCycle.YEARLY,
+            isActive = false
+        )
+        vm.upsertRecurringBill(bill1)
+        vm.upsertRecurringBill(bill2)
+
+        // 2) All 10 newer notification preferences (+ threshold)
+        vm.setAppUpdateNotifEnabled(false)
+        vm.setRecurringBillNotifEnabled(false)
+        vm.setCategoryBudgetNotifEnabled(false)
+        vm.setSyncProblemNotifEnabled(false)
+        vm.setUnusualSpendNotifEnabled(false)
+        vm.setLowWalletBalanceNotifEnabled(false)
+        vm.setLowWalletBalanceThreshold(1750.5)
+        vm.setSavingsGoalNotifEnabled(false)
+        vm.setPeriodicSummaryNotifEnabled(false)
+        vm.setBackupNotifEnabled(false)
+
+        // Drain viewModelScope DataStore edits on Robolectric main looper before direct prefsRepo edits
+        assertTrue(awaitCondition {
+            val p = prefsRepo.userPrefs.first()
+            p.recurringBills.size == 2 &&
+                !p.notifBackupEnabled &&
+                p.notifLowWalletBalanceThreshold == 1750.5
+        })
+
+        // 3) Custom label translations + custom local avatar file
+        val translationsJson = """{"t":{"office snacks":{"en":"Office Snacks","bn":"অফিস নাস্তা"}},"nt":["local bazaar"]}"""
+        prefsRepo.setCustomLabelTranslationsJson(translationsJson)
+        CustomLabelLocalizationEngine.hydratePersistentTranslations(translationsJson)
+        val localAvatarFile = createTempLocalAvatarFile("google_avatar_test_src.jpg")
+        prefsRepo.setCustomAvatarForMode(Uri.fromFile(localAvatarFile).toString(), AuthMode.GOOGLE)
+
+        // Security guardrail: App-Lock PIN is enabled locally but MUST NEVER sync to Firestore
+        prefsRepo.setAppLock(enabled = true, pin = "2580")
+
+        assertTrue(awaitCondition {
+            val p = prefsRepo.userPrefs.first()
+            p.recurringBills.size == 2 &&
+                !p.notifBackupEnabled &&
+                p.notifLowWalletBalanceThreshold == 1750.5 &&
+                p.googleCustomAvatarUrl.contains("google_avatar_test_src.jpg") &&
+                p.appLockEnabled
+        })
+
+        // Pending sync summary must count recurring bills accurately
+        val summary = FirestoreFinanceRepository.computePendingSyncSummary(db, prefsRepo.userPrefs.first())
+        assertEquals(2, summary.recurringBillsCount)
+        assertTrue(summary.formatBreakdown(isBangla = false).contains("2 recurring bills"))
+
+        // Logout -> flushes to Firestore and wipes all local personal data
+        vm.logOut()
+        val loggedOut = awaitCondition(timeoutMillis = 5_000L) {
+            val p = prefsRepo.userPrefs.first()
+            !p.hasCompletedWelcome &&
+                p.recurringBills.isEmpty() &&
+                p.customLabelTranslationsJson.isBlank() &&
+                p.googleCustomAvatarUrl.isBlank() &&
+                p.notifBackupEnabled &&
+                p.notifLowWalletBalanceThreshold == 0.0
+        }
+        assertTrue("Logout must flush and wipe local recurring bills, notif prefs, translations, and avatar", loggedOut)
+        assertFalse("Local avatar file must be wiped on logout", localAvatarFile.exists())
+
+        // Verify uploaded Firestore payload contains ZERO app-lock / PIN / security keys
+        val uploadedKeys = gateway.lastUploadedProfilePayload?.keys.orEmpty()
+        assertFalse("appLockEnabled must never be synced", "appLockEnabled" in uploadedKeys)
+        assertFalse("appLockPin must never be synced", "appLockPin" in uploadedKeys)
+        assertFalse("appLockCredentialHash must never be synced", "appLockCredentialHash" in uploadedKeys)
+        assertFalse("biometricUnlockEnabled must never be synced", "biometricUnlockEnabled" in uploadedKeys)
+        assertTrue("Compressed avatar base64 must be uploaded", !gateway.cloudProfile?.customAvatarImageBase64.isNullOrBlank())
+
+        // Clear local app-lock to simulate a fresh device/reinstall before re-login
+        prefsRepo.setAppLock(enabled = false, pin = "")
+
+        // Re-login with Google -> must restore all 3 points identically from cloud
+        vm.linkGoogleProfile(
+            GoogleAccountProfile(
+                displayName = "Shariful Islam",
+                email = "shariful@example.com",
+                avatarUrl = "https://example.com/photo.jpg"
+            )
+        )
+        val restored = awaitCondition(timeoutMillis = 5_000L) {
+            val p = prefsRepo.userPrefs.first()
+            p.authMode == AuthMode.GOOGLE &&
+                p.recurringBills.size == 2 &&
+                !p.notifBackupEnabled &&
+                p.customLabelTranslationsJson.isNotBlank() &&
+                p.googleCustomAvatarUrl.isNotBlank()
+        }
+        assertTrue("Re-login must restore recurring bills, newer notif toggles, translations, and custom avatar", restored)
+
+        val restoredPrefs = prefsRepo.userPrefs.first()
+        assertEquals(setOf(bill1, bill2), restoredPrefs.recurringBills.toSet())
+        assertFalse(restoredPrefs.notifAppUpdateEnabled)
+        assertFalse(restoredPrefs.notifRecurringBillEnabled)
+        assertFalse(restoredPrefs.notifCategoryBudgetEnabled)
+        assertFalse(restoredPrefs.notifSyncProblemEnabled)
+        assertFalse(restoredPrefs.notifUnusualSpendEnabled)
+        assertFalse(restoredPrefs.notifLowWalletBalanceEnabled)
+        assertEquals(1750.5, restoredPrefs.notifLowWalletBalanceThreshold, 0.001)
+        assertFalse(restoredPrefs.notifSavingsGoalEnabled)
+        assertFalse(restoredPrefs.notifPeriodicSummaryEnabled)
+        assertFalse(restoredPrefs.notifBackupEnabled)
+        assertTrue(restoredPrefs.customLabelTranslationsJson.contains("Office Snacks"))
+        assertEquals(
+            "অফিস নাস্তা",
+            CustomLabelLocalizationEngine.lookupPersistentTranslations("office snacks")?.get("bn")
+        )
+        val restoredAvatarFile = AvatarSyncCodec.resolveLocalFile(restoredPrefs.googleCustomAvatarUrl)
+        assertNotNull("Restored local avatar URI must resolve to a local file", restoredAvatarFile)
+        assertTrue("Restored local avatar file must exist with image bytes", restoredAvatarFile!!.exists() && restoredAvatarFile.length() > 0L)
+        assertFalse("App-lock PIN must never be restored from cloud", restoredPrefs.appLockEnabled)
+    }
+
+    @Test
+    fun existingUserWithLegacyCloudProfile_preservesLocalNewFields_andUploadsLocalFirst() = runBlocking {
+        prefsRepo.linkGoogleAccount("Shariful Islam", "shariful@example.com", "https://example.com/photo.jpg")
+        val gateway = InMemoryCloudGateway()
+        // Simulate an existing user's LEGACY cloud profile doc where all new fields are absent (null)
+        gateway.cloudProfile = FirestoreUserProfile(
+            userId = "uid_google_shariful",
+            displayName = "Shariful Islam",
+            userCountryCode = "KW",
+            mainCurrencyCode = "KWD",
+            monthlyBudget = 300.0,
+            recurringBills = null,
+            notifAppUpdateEnabled = null,
+            notifRecurringBillEnabled = null,
+            notifCategoryBudgetEnabled = null,
+            notifSyncProblemEnabled = null,
+            notifUnusualSpendEnabled = null,
+            notifLowWalletBalanceEnabled = null,
+            notifLowWalletBalanceThreshold = null,
+            notifSavingsGoalEnabled = null,
+            notifPeriodicSummaryEnabled = null,
+            notifBackupEnabled = null,
+            customLabelTranslationsJson = null,
+            customAvatarId = null,
+            customAvatarImageBase64 = null
+        )
+
+        // User already has local values for the 3 new areas on their device before upgrading
+        val localBill = RecurringBillItem(
+            id = "bill_gym",
+            name = "Gym Membership",
+            amount = 25.0,
+            currencyCode = "KWD",
+            nextDueDateMillis = 1800000000000L,
+            cycle = RecurringBillCycle.MONTHLY,
+            isActive = true
+        )
+        prefsRepo.saveRecurringBills(listOf(localBill))
+        prefsRepo.setBackupNotifEnabled(false)
+        prefsRepo.setLowWalletBalanceThreshold(50.0)
+        val localTranslations = """{"t":{"gym fee":{"en":"Gym Fee","bn":"জিম ফি"}},"nt":[]}"""
+        prefsRepo.setCustomLabelTranslationsJson(localTranslations)
+        val localAvatar = createTempLocalAvatarFile("google_avatar_legacy_local.jpg")
+        val localAvatarUri = Uri.fromFile(localAvatar).toString()
+        prefsRepo.setCustomAvatarForMode(localAvatarUri, AuthMode.GOOGLE)
+
+        // Reconcile on sign-in / first sync against legacy cloud profile
+        val result = gateway.reconcileOnSignIn(emptySet())
+        assertTrue(result.isSuccess)
+
+        // Local values MUST NOT be lost
+        val afterPrefs = prefsRepo.userPrefs.first()
+        assertEquals(listOf(localBill), afterPrefs.recurringBills)
+        assertFalse(afterPrefs.notifBackupEnabled)
+        assertEquals(50.0, afterPrefs.notifLowWalletBalanceThreshold, 0.001)
+        assertEquals(localTranslations, afterPrefs.customLabelTranslationsJson)
+        assertEquals(localAvatarUri, afterPrefs.googleCustomAvatarUrl)
+
+        // And local values MUST be uploaded to cloud first
+        assertEquals(1, gateway.pushCount.get())
+        assertEquals(1, gateway.cloudProfile?.recurringBills?.size)
+        assertEquals(false, gateway.cloudProfile?.notifBackupEnabled)
+        assertEquals(50.0, gateway.cloudProfile?.notifLowWalletBalanceThreshold ?: 0.0, 0.001)
+        assertEquals(localTranslations, gateway.cloudProfile?.customLabelTranslationsJson)
+        assertTrue(!gateway.cloudProfile?.customAvatarImageBase64.isNullOrBlank())
+    }
+
+    @Test
+    fun backupManager_roundTripsRecurringBillsNewerNotifPrefsTranslationsAndCustomAvatar_excludingAppLock() = runBlocking {
+        prefsRepo.linkGoogleAccount("Shariful Islam", "shariful@example.com", "")
+        val bill = RecurringBillItem(
+            id = "bill_rent",
+            name = "Apartment Rent",
+            amount = 22000.0,
+            currencyCode = "BDT",
+            nextDueDateMillis = 1801000000000L,
+            cycle = RecurringBillCycle.MONTHLY,
+            isActive = true
+        )
+        prefsRepo.saveRecurringBills(listOf(bill))
+        prefsRepo.setAppUpdateNotifEnabled(false)
+        prefsRepo.setLowWalletBalanceThreshold(3300.0)
+        prefsRepo.setBackupNotifEnabled(false)
+        val translations = """{"t":{"house rent":{"en":"House Rent","bn":"বাসা ভাড়া"}},"nt":[]}"""
+        prefsRepo.setCustomLabelTranslationsJson(translations)
+        val avatarFile = createTempLocalAvatarFile("google_avatar_backup_test.jpg")
+        prefsRepo.setCustomAvatarForMode(Uri.fromFile(avatarFile).toString(), AuthMode.GOOGLE)
+        prefsRepo.setAppLock(enabled = true, pin = "1357")
+
+        val exported = BackupManager.exportJson(db, prefsRepo.userPrefs.first())
+        assertFalse("Exported backup JSON must never contain appLockPin", exported.contains("appLockPin"))
+        assertFalse("Exported backup JSON must never contain appLockCredentialHash", exported.contains("appLockCredentialHash"))
+        assertFalse("Exported backup JSON must never contain appLockEnabled", exported.contains("appLockEnabled"))
+
+        // Wipe everything locally
+        avatarFile.delete()
+        prefsRepo.clearAllPersonalData(returnToWelcome = false)
+        prefsRepo.setAppLock(enabled = false, pin = "")
+        prefsRepo.linkGoogleAccount("Shariful Islam", "shariful@example.com", "")
+        CustomLabelLocalizationEngine.hydratePersistentTranslations("")
+
+        // Restore from backup JSON
+        BackupManager.restoreFromJson(exported, db, prefsRepo, app)
+        val restored = prefsRepo.userPrefs.first()
+        assertEquals(listOf(bill), restored.recurringBills)
+        assertFalse(restored.notifAppUpdateEnabled)
+        assertEquals(3300.0, restored.notifLowWalletBalanceThreshold, 0.001)
+        assertFalse(restored.notifBackupEnabled)
+        assertEquals(translations, restored.customLabelTranslationsJson)
+        val restoredFile = AvatarSyncCodec.resolveLocalFile(restored.googleCustomAvatarUrl)
+        assertNotNull(restoredFile)
+        assertTrue(restoredFile!!.exists() && restoredFile.length() > 0L)
+        assertFalse(restored.appLockEnabled)
+    }
+
+    @Test
+    fun avatarSyncCodec_compressesSmallImageAndFlagsOversizedFileGracefully() {
+        val goodFile = createTempLocalAvatarFile("google_avatar_codec_good.jpg")
+        val encoded = AvatarSyncCodec.encodeLocalAvatarToBase64(Uri.fromFile(goodFile).toString())
+        assertTrue("Valid avatar bitmap should compress cleanly", encoded is AvatarSyncCodec.EncodeResult.Encoded)
+        val b64 = (encoded as AvatarSyncCodec.EncodeResult.Encoded).base64Jpeg
+        assertTrue(b64.length <= AvatarSyncCodec.MAX_BASE64_CHARS)
+
+        val restoredUri = AvatarSyncCodec.restoreBase64AvatarToLocalFile(app, b64)
+        assertNotNull(restoredUri)
+        val restoredFile = AvatarSyncCodec.resolveLocalFile(restoredUri!!)
+        assertTrue(restoredFile != null && restoredFile.exists() && restoredFile.length() > 0L)
+
+        // When compressed image bytes still exceed the allowed cap, codec must report TooLarge gracefully
+        val strictCap = 10
+        val oversized = AvatarSyncCodec.encodeLocalAvatarToBase64(
+            rawAvatarUrl = restoredUri,
+            maxEncodedBytes = strictCap
+        )
+        assertTrue(
+            "Image exceeding allowed cap ($strictCap bytes) must return TooLarge, but got $oversized (encoded=${encoded.byteCount})",
+            oversized is AvatarSyncCodec.EncodeResult.TooLarge
+        )
+    }
 }
+

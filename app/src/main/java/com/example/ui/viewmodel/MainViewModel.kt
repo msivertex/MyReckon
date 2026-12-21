@@ -904,6 +904,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (savedUri != null) {
             prefsRepo.setCustomAvatarForMode(savedUri, currentMode)
+            if (currentMode == AuthMode.GOOGLE) {
+                val encodeOutcome = withContext(Dispatchers.IO) {
+                    com.example.data.firebase.AvatarSyncCodec.encodeLocalAvatarToBase64(savedUri)
+                }
+                if (encodeOutcome is com.example.data.firebase.AvatarSyncCodec.EncodeResult.TooLarge) {
+                    val maxKb = encodeOutcome.maxBytes / 1024
+                    val isBn = uiState.value.prefs.language == AppLanguage.BN
+                    _backupStatus.value = BackupMessage(
+                        text = if (isBn) {
+                            "কাস্টম ছবি এই ফোনে সেভ হয়েছে, তবে কমপ্রেস করার পরও ${maxKb}KB-এর বেশি হওয়ায় ক্লাউড প্রোফাইলে সিঙ্ক করা যাবে না। ছোট ছবি বা প্রিসেট অ্যাভাটার ব্যবহার করুন।"
+                        } else {
+                            "Custom avatar saved on this device, but it exceeds the ${maxKb}KB cloud profile sync limit even after compression. Choose a smaller photo or a preset avatar to sync across devices."
+                        },
+                        isError = false
+                    )
+                }
+                scheduleCentralFirestoreSync()
+            }
         }
     }
 
@@ -1788,7 +1806,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     userEmail = prefs.userEmail,
                     db = db,
                     prefsRepo = prefsRepo,
-                    forceRestore = forceRestore
+                    forceRestore = forceRestore,
+                    context = getApplication()
                 )
             ) {
                 is DriveAutoRestoreOutcome.Restored -> {
@@ -2218,20 +2237,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setBackupNotifEnabled(enabled: Boolean) = viewModelScope.launch {
         prefsRepo.setBackupNotifEnabled(enabled)
+        scheduleCentralFirestoreSync()
     }
 
     fun upsertRecurringBill(bill: RecurringBillItem) = viewModelScope.launch {
-        val current = prefsRepo.userPrefs.first().recurringBills
-        val updated = current.filterNot { it.id == bill.id } + bill
-        prefsRepo.saveRecurringBills(updated)
+        prefsRepo.upsertRecurringBill(bill)
         scheduleCentralFirestoreSync()
         evaluateDueTomorrowRecurringBillsIfNeeded()
     }
 
     fun deleteRecurringBill(billId: String) = viewModelScope.launch {
-        val current = prefsRepo.userPrefs.first().recurringBills
-        val updated = current.filterNot { it.id == billId }
-        prefsRepo.saveRecurringBills(updated)
+        prefsRepo.deleteRecurringBill(billId)
         scheduleCentralFirestoreSync()
     }
 
@@ -2590,6 +2606,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             if (updatedJson != null) {
                 prefsRepo.setCustomLabelTranslationsJson(updatedJson)
+                scheduleCentralFirestoreSync()
             }
         }
     }
@@ -2669,6 +2686,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             if (updatedCacheJson != null) {
                 prefsRepo.setCustomLabelTranslationsJson(updatedCacheJson)
+                scheduleCentralFirestoreSync()
             }
 
             val catResult = resolved["__cat__"]
@@ -3248,7 +3266,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 withContext(Dispatchers.IO) {
-                    BackupManager.restoreFromJson(jsonString, db, prefsRepo)
+                    BackupManager.restoreFromJson(jsonString, db, prefsRepo, getApplication())
                 }
                 if (completeWelcome) {
                     prefsRepo.completeWelcomeAsGuest(null)

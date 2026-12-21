@@ -46,61 +46,79 @@ service cloud.firestore {
           'categoryOrderTransfer', 'categorySortMode', 'deletedCategoryIds',
           'homeSectionOrder', 'hiddenHomeSections', 'homeLayoutStyle',
           'languageCode', 'themeMode', 'colourTheme', 'customThemeColorArgb',
-          'customAvatarId', 'hideBalances',
-          'enableSubcategories',
-          'autoOpenKeypad', 'defaultAccountId', 'startOfWeek',
-          'hapticFeedbackEnabled', 'notifBudgetAlerts', 'notifCreditAlerts',
-          'notifLoanReminders', 'notifDailyReminderEnabled',
+          'customAvatarId', 'customAvatarImageBase64', 'hideBalances',
+          'enableSubcategories', 'autoOpenKeypad', 'defaultAccountId',
+          'startOfWeek', 'hapticFeedbackEnabled', 'notifBudgetAlerts',
+          'notifCreditAlerts', 'notifLoanReminders', 'notifDailyReminderEnabled',
           'notifDailyReminderHour', 'notifDailyReminderMinute',
           'voiceAlertEnabled', 'voiceAlertHonorific',
           'notifLoanDayBeforeEnabled', 'notifLoanReminderHour',
           'notifLoanReminderMinute', 'notifHighSpendAlertEnabled',
-          'notifDailySpendLimit', 'createdAt', 'updatedAt'
+          'notifDailySpendLimit', 'notifAppUpdateEnabled',
+          'notifRecurringBillEnabled', 'notifCategoryBudgetEnabled',
+          'notifSyncProblemEnabled', 'notifUnusualSpendEnabled',
+          'notifLowWalletBalanceEnabled', 'notifLowWalletBalanceThreshold',
+          'notifSavingsGoalEnabled', 'notifPeriodicSummaryEnabled',
+          'notifBackupEnabled', 'recurringBills',
+          'customLabelTranslationsJson', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasAll([
           'userId', 'displayName', 'userCountryCode', 'mainCurrencyCode',
           'secondaryCurrencyCode', 'monthlyBudget', 'createdAt', 'updatedAt'
         ])
         && data.userId == userId
-        && isValidString(data.displayName, 0, 120)
-        && isValidString(data.userCountryCode, 2, 8)
-        && isValidString(data.mainCurrencyCode, 3, 8)
-        && isValidString(data.secondaryCurrencyCode, 0, 8)
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.userCountryCode is string && data.userCountryCode.size() >= 2 && data.userCountryCode.size() <= 8
+        && data.mainCurrencyCode is string && data.mainCurrencyCode.size() >= 3 && data.mainCurrencyCode.size() <= 8
+        && data.secondaryCurrencyCode is string && data.secondaryCurrencyCode.size() <= 8
         && data.monthlyBudget is number && data.monthlyBudget >= 0
-        && (!('monthlyBudgetsByCurrency' in data) || (data.monthlyBudgetsByCurrency is map && data.monthlyBudgetsByCurrency.size() <= 24))
-        && (!('accountOrder' in data) || isValidIntList(data.accountOrder, 100))
-        && (!('categoryOrderExpense' in data) || isValidStringList(data.categoryOrderExpense, 100))
-        && (!('categoryOrderIncome' in data) || isValidStringList(data.categoryOrderIncome, 100))
-        && (!('categoryOrderTransfer' in data) || isValidStringList(data.categoryOrderTransfer, 100))
-        && (!('categorySortMode' in data) || data.categorySortMode in ['DEFAULT', 'CUSTOM', 'MOST_USED'])
-        && (!('deletedCategoryIds' in data) || isValidStringList(data.deletedCategoryIds, 100))
-        && (!('homeSectionOrder' in data) || isValidStringList(data.homeSectionOrder, 20))
-        && (!('hiddenHomeSections' in data) || isValidStringList(data.hiddenHomeSections, 20))
-        && (!('homeLayoutStyle' in data) || data.homeLayoutStyle in ['BALANCE_CARD', 'WALLET_STACK'])
-        && (!('languageCode' in data) || isValidString(data.languageCode, 2, 8))
-        && (!('themeMode' in data) || data.themeMode in ['AUTO', 'LIGHT', 'DARK'])
-        && (!('colourTheme' in data) || isValidString(data.colourTheme, 1, 40))
-        && (!('customThemeColorArgb' in data) || data.customThemeColorArgb is int)
-        && (!('customAvatarId' in data) || isValidString(data.customAvatarId, 0, 240))
-        && (!('hideBalances' in data) || data.hideBalances is bool)
-        && (!('enableSubcategories' in data) || data.enableSubcategories is bool)
-        && (!('autoOpenKeypad' in data) || data.autoOpenKeypad is bool)
-        && (!('defaultAccountId' in data) || (data.defaultAccountId is int && data.defaultAccountId >= 0))
-        && (!('startOfWeek' in data) || isValidString(data.startOfWeek, 1, 20))
-        && (!('hapticFeedbackEnabled' in data) || data.hapticFeedbackEnabled is bool)
-        && (!('notifBudgetAlerts' in data) || data.notifBudgetAlerts is bool)
-        && (!('notifCreditAlerts' in data) || data.notifCreditAlerts is bool)
-        && (!('notifLoanReminders' in data) || data.notifLoanReminders is bool)
-        && (!('notifDailyReminderEnabled' in data) || data.notifDailyReminderEnabled is bool)
-        && (!('notifDailyReminderHour' in data) || (data.notifDailyReminderHour is int && data.notifDailyReminderHour >= 0 && data.notifDailyReminderHour <= 23))
-        && (!('notifDailyReminderMinute' in data) || (data.notifDailyReminderMinute is int && data.notifDailyReminderMinute >= 0 && data.notifDailyReminderMinute <= 59))
-        && (!('voiceAlertEnabled' in data) || data.voiceAlertEnabled is bool)
-        && (!('voiceAlertHonorific' in data) || isValidString(data.voiceAlertHonorific, 1, 20))
-        && (!('notifLoanDayBeforeEnabled' in data) || data.notifLoanDayBeforeEnabled is bool)
-        && (!('notifLoanReminderHour' in data) || (data.notifLoanReminderHour is int && data.notifLoanReminderHour >= 0 && data.notifLoanReminderHour <= 23))
-        && (!('notifLoanReminderMinute' in data) || (data.notifLoanReminderMinute is int && data.notifLoanReminderMinute >= 0 && data.notifLoanReminderMinute <= 59))
-        && (!('notifHighSpendAlertEnabled' in data) || data.notifHighSpendAlertEnabled is bool)
-        && (!('notifDailySpendLimit' in data) || (data.notifDailySpendLimit is number && data.notifDailySpendLimit >= 0))
+        && data.get('monthlyBudgetsByCurrency', {}) is map && data.get('monthlyBudgetsByCurrency', {}).size() <= 24
+        && data.get('accountOrder', []) is list && data.get('accountOrder', []).size() <= 100
+        && data.get('categoryOrderExpense', []) is list && data.get('categoryOrderExpense', []).size() <= 100
+        && data.get('categoryOrderIncome', []) is list && data.get('categoryOrderIncome', []).size() <= 100
+        && data.get('categoryOrderTransfer', []) is list && data.get('categoryOrderTransfer', []).size() <= 100
+        && data.get('categorySortMode', 'DEFAULT') in ['DEFAULT', 'CUSTOM', 'MOST_USED']
+        && data.get('deletedCategoryIds', []) is list && data.get('deletedCategoryIds', []).size() <= 100
+        && data.get('homeSectionOrder', []) is list && data.get('homeSectionOrder', []).size() <= 20
+        && data.get('hiddenHomeSections', []) is list && data.get('hiddenHomeSections', []).size() <= 20
+        && data.get('homeLayoutStyle', 'WALLET_STACK') in ['BALANCE_CARD', 'WALLET_STACK']
+        && data.get('languageCode', 'en') is string && data.get('languageCode', 'en').size() <= 8
+        && data.get('themeMode', 'LIGHT') in ['AUTO', 'LIGHT', 'DARK']
+        && data.get('colourTheme', 'SKY_CYAN') is string && data.get('colourTheme', 'SKY_CYAN').size() <= 40
+        && data.get('customThemeColorArgb', 0) is int
+        && data.get('customAvatarId', '') is string && data.get('customAvatarId', '').size() <= 240
+        && data.get('customAvatarImageBase64', '') is string && data.get('customAvatarImageBase64', '').size() <= 200000
+        && data.get('hideBalances', false) is bool
+        && data.get('enableSubcategories', true) is bool
+        && data.get('autoOpenKeypad', true) is bool
+        && data.get('defaultAccountId', 0) is int && data.get('defaultAccountId', 0) >= 0
+        && data.get('startOfWeek', 'SATURDAY') is string && data.get('startOfWeek', 'SATURDAY').size() <= 20
+        && data.get('hapticFeedbackEnabled', true) is bool
+        && data.get('notifBudgetAlerts', true) is bool
+        && data.get('notifCreditAlerts', true) is bool
+        && data.get('notifLoanReminders', true) is bool
+        && data.get('notifDailyReminderEnabled', true) is bool
+        && data.get('notifDailyReminderHour', 0) is int && data.get('notifDailyReminderHour', 0) >= 0 && data.get('notifDailyReminderHour', 0) <= 23
+        && data.get('notifDailyReminderMinute', 0) is int && data.get('notifDailyReminderMinute', 0) >= 0 && data.get('notifDailyReminderMinute', 0) <= 59
+        && data.get('voiceAlertEnabled', false) is bool
+        && data.get('voiceAlertHonorific', 'SIR') is string && data.get('voiceAlertHonorific', 'SIR').size() <= 20
+        && data.get('notifLoanDayBeforeEnabled', true) is bool
+        && data.get('notifLoanReminderHour', 0) is int && data.get('notifLoanReminderHour', 0) >= 0 && data.get('notifLoanReminderHour', 0) <= 23
+        && data.get('notifLoanReminderMinute', 0) is int && data.get('notifLoanReminderMinute', 0) >= 0 && data.get('notifLoanReminderMinute', 0) <= 59
+        && data.get('notifHighSpendAlertEnabled', true) is bool
+        && data.get('notifDailySpendLimit', 0) is number && data.get('notifDailySpendLimit', 0) >= 0
+        && data.get('notifAppUpdateEnabled', true) is bool
+        && data.get('notifRecurringBillEnabled', true) is bool
+        && data.get('notifCategoryBudgetEnabled', true) is bool
+        && data.get('notifSyncProblemEnabled', true) is bool
+        && data.get('notifUnusualSpendEnabled', true) is bool
+        && data.get('notifLowWalletBalanceEnabled', true) is bool
+        && data.get('notifLowWalletBalanceThreshold', 0) is number && data.get('notifLowWalletBalanceThreshold', 0) >= 0
+        && data.get('notifSavingsGoalEnabled', true) is bool
+        && data.get('notifPeriodicSummaryEnabled', true) is bool
+        && data.get('notifBackupEnabled', true) is bool
+        && data.get('recurringBills', []) is list && data.get('recurringBills', []).size() <= 60
+        && data.get('customLabelTranslationsJson', '') is string && data.get('customLabelTranslationsJson', '').size() <= 120000
         && isValidTimestamp(data.createdAt)
         && isValidTimestamp(data.updatedAt);
     }

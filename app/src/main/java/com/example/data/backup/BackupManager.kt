@@ -1,6 +1,8 @@
 package com.example.data.backup
 
+import android.content.Context
 import androidx.room.withTransaction
+import com.example.data.firebase.AvatarSyncCodec
 import com.example.data.local.AccountEntity
 import com.example.data.local.AppDatabase
 import com.example.data.local.CategoryBudgetEntity
@@ -12,6 +14,7 @@ import com.example.data.local.UserPrefs
 import com.example.data.model.AccountType
 import com.example.data.model.AppColourTheme
 import com.example.data.model.AppThemeMode
+import com.example.data.model.AuthMode
 import com.example.data.model.BuiltInCategoriesCatalog
 import com.example.data.model.CategorySortMode
 import com.example.data.model.ExpenseCategory
@@ -21,7 +24,10 @@ import com.example.data.model.LoanType
 import com.example.data.model.StartOfWeek
 import com.example.data.model.TransactionType
 import com.example.localization.AppLanguage
+import com.example.localization.CustomLabelLocalizationEngine
+import com.example.notifications.RecurringBillItem
 import com.example.notifications.VoiceAlertHonorific
+import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -88,6 +94,40 @@ object BackupManager {
                 put("notifLoanReminderMinute", prefs.notifLoanReminderMinute)
                 put("notifHighSpendAlertEnabled", prefs.notifHighSpendAlertEnabled)
                 put("notifDailySpendLimit", prefs.notifDailySpendLimit)
+                put("notifAppUpdateEnabled", prefs.notifAppUpdateEnabled)
+                put("notifRecurringBillEnabled", prefs.notifRecurringBillEnabled)
+                put("notifCategoryBudgetEnabled", prefs.notifCategoryBudgetEnabled)
+                put("notifSyncProblemEnabled", prefs.notifSyncProblemEnabled)
+                put("notifUnusualSpendEnabled", prefs.notifUnusualSpendEnabled)
+                put("notifLowWalletBalanceEnabled", prefs.notifLowWalletBalanceEnabled)
+                put("notifLowWalletBalanceThreshold", prefs.notifLowWalletBalanceThreshold.coerceAtLeast(0.0))
+                put("notifSavingsGoalEnabled", prefs.notifSavingsGoalEnabled)
+                put("notifPeriodicSummaryEnabled", prefs.notifPeriodicSummaryEnabled)
+                put("notifBackupEnabled", prefs.notifBackupEnabled)
+                put("recurringBillsJson", RecurringBillItem.encodeListToJson(prefs.recurringBills))
+                put("customLabelTranslationsJson", prefs.customLabelTranslationsJson)
+                val activeCustomAvatar = if (prefs.authMode == AuthMode.GOOGLE) {
+                    prefs.googleCustomAvatarUrl.trim()
+                } else {
+                    prefs.guestAvatarUrl.trim()
+                }
+                val portableAvatarId = if (
+                    activeCustomAvatar.startsWith("preset:", ignoreCase = true) ||
+                    activeCustomAvatar.startsWith("https://", ignoreCase = true)
+                ) {
+                    activeCustomAvatar.take(240)
+                } else {
+                    ""
+                }
+                val encodedAvatarBase64 = if (AvatarSyncCodec.isLocalAvatarPath(activeCustomAvatar)) {
+                    (AvatarSyncCodec.encodeLocalAvatarToBase64(activeCustomAvatar) as? AvatarSyncCodec.EncodeResult.Encoded)
+                        ?.base64Jpeg
+                        .orEmpty()
+                } else {
+                    ""
+                }
+                put("customAvatarId", portableAvatarId)
+                put("customAvatarImageBase64", encodedAvatarBase64)
             })
 
             put("accounts", JSONArray().apply {
@@ -223,7 +263,8 @@ object BackupManager {
     suspend fun restoreFromJson(
         jsonString: String,
         db: AppDatabase,
-        prefsRepo: UserPreferencesRepository
+        prefsRepo: UserPreferencesRepository,
+        context: Context? = null
     ): Int {
         val root = JSONObject(jsonString)
 
@@ -469,6 +510,69 @@ object BackupManager {
                     enabled = p.optBoolean("notifHighSpendAlertEnabled", true),
                     dailyLimit = p.optDouble("notifDailySpendLimit", 0.0).coerceAtLeast(0.0)
                 )
+            }
+            if (p.has("notifAppUpdateEnabled")) {
+                prefsRepo.setAppUpdateNotifEnabled(p.optBoolean("notifAppUpdateEnabled", true))
+            }
+            if (p.has("notifRecurringBillEnabled")) {
+                prefsRepo.setRecurringBillNotifEnabled(p.optBoolean("notifRecurringBillEnabled", true))
+            }
+            if (p.has("notifCategoryBudgetEnabled")) {
+                prefsRepo.setCategoryBudgetNotifEnabled(p.optBoolean("notifCategoryBudgetEnabled", true))
+            }
+            if (p.has("notifSyncProblemEnabled")) {
+                prefsRepo.setSyncProblemNotifEnabled(p.optBoolean("notifSyncProblemEnabled", true))
+            }
+            if (p.has("notifUnusualSpendEnabled")) {
+                prefsRepo.setUnusualSpendNotifEnabled(p.optBoolean("notifUnusualSpendEnabled", true))
+            }
+            if (p.has("notifLowWalletBalanceEnabled")) {
+                prefsRepo.setLowWalletBalanceNotifEnabled(p.optBoolean("notifLowWalletBalanceEnabled", true))
+            }
+            if (p.has("notifLowWalletBalanceThreshold")) {
+                val threshold = p.optDouble("notifLowWalletBalanceThreshold", 0.0)
+                if (threshold.isFinite() && threshold >= 0.0) {
+                    prefsRepo.setLowWalletBalanceThreshold(threshold)
+                }
+            }
+            if (p.has("notifSavingsGoalEnabled")) {
+                prefsRepo.setSavingsGoalNotifEnabled(p.optBoolean("notifSavingsGoalEnabled", true))
+            }
+            if (p.has("notifPeriodicSummaryEnabled")) {
+                prefsRepo.setPeriodicSummaryNotifEnabled(p.optBoolean("notifPeriodicSummaryEnabled", true))
+            }
+            if (p.has("notifBackupEnabled")) {
+                prefsRepo.setBackupNotifEnabled(p.optBoolean("notifBackupEnabled", true))
+            }
+            if (p.has("recurringBillsJson")) {
+                val bills = RecurringBillItem.decodeListFromJson(p.optString("recurringBillsJson", ""))
+                prefsRepo.saveRecurringBills(bills)
+            }
+            if (p.has("customLabelTranslationsJson")) {
+                val translationsJson = p.optString("customLabelTranslationsJson", "").trim()
+                prefsRepo.setCustomLabelTranslationsJson(translationsJson)
+                CustomLabelLocalizationEngine.hydratePersistentTranslations(translationsJson)
+            }
+            if (p.has("customAvatarId") || p.has("customAvatarImageBase64")) {
+                val currentMode = prefsRepo.userPrefs.first().authMode
+                val portableId = p.optString("customAvatarId", "").trim()
+                val avatarBase64 = p.optString("customAvatarImageBase64", "").trim()
+                val restoredAvatar = when {
+                    portableId.startsWith("preset:", ignoreCase = true) ||
+                        portableId.startsWith("https://", ignoreCase = true) -> portableId
+                    avatarBase64.isNotBlank() && context != null -> {
+                        val prefix = if (currentMode == AuthMode.GOOGLE) "google_avatar_" else "guest_avatar_"
+                        AvatarSyncCodec.restoreBase64AvatarToLocalFile(
+                            context = context,
+                            base64Jpeg = avatarBase64,
+                            filePrefix = prefix
+                        )
+                    }
+                    else -> null
+                }
+                if (restoredAvatar != null) {
+                    prefsRepo.setCustomAvatarForMode(restoredAvatar, currentMode)
+                }
             }
         }
 
