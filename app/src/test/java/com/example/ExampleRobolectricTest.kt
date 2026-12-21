@@ -168,8 +168,8 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("welcome_brand_title").assertIsDisplayed()
         composeRule.onNodeWithText("My Reckon").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_brand_subtitle").assertIsDisplayed()
-        composeRule.onNodeWithText("Multi-Currency Finance").assertIsDisplayed()
-        composeRule.onNodeWithText("আমার হিসাব").assertDoesNotExist()
+        composeRule.onNodeWithText("আমার হিসাব").assertIsDisplayed()
+        composeRule.onNodeWithText("Multi-Currency Finance").assertDoesNotExist()
         composeRule.onNodeWithText("100% offline", substring = true, ignoreCase = true).assertDoesNotExist()
         composeRule.onNodeWithTag("welcome_google_signin_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Continue with Google").assertIsDisplayed()
@@ -179,6 +179,63 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithText("Developed by MD Shariful Islam").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_guest_button").performClick()
         assertTrue(guestSelected)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun `welcome screen vertically centers compact unit within target screen height proportions`() {
+        composeRule.setContent {
+            AmarHisabTheme {
+                WelcomeScreen(
+                    language = AppLanguage.EN,
+                    strings = StringsProvider.english,
+                    onGoogleSignedIn = {},
+                    onContinueAsGuest = {}
+                )
+            }
+        }
+
+        composeRule.mainClock.advanceTimeBy(1200L)
+        composeRule.waitForIdle()
+
+        // All elements must be visible without scrolling on a standard phone screen
+        val screenBounds = composeRule.onNodeWithTag("welcome_screen").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val logoBounds = composeRule.onNodeWithTag("welcome_brand_logo").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val titleBounds = composeRule.onNodeWithTag("welcome_brand_title").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val subtitleBounds = composeRule.onNodeWithTag("welcome_brand_subtitle").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val buttonsBounds = composeRule.onNodeWithTag("welcome_buttons_card").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val footerBounds = composeRule.onNodeWithTag("welcome_developer_attribution").assertIsDisplayed().getUnclippedBoundsInRoot()
+
+        val screenH = screenBounds.height.value
+        fun centerPct(top: Float, bottom: Float): Float = (((top + bottom) / 2f) - screenBounds.top.value) / screenH * 100f
+
+        val logoPct = centerPct(logoBounds.top.value, logoBounds.bottom.value)
+        val titlePct = centerPct(titleBounds.top.value, titleBounds.bottom.value)
+        val subtitlePct = centerPct(subtitleBounds.top.value, subtitleBounds.bottom.value)
+        val buttonsPct = centerPct(buttonsBounds.top.value, buttonsBounds.bottom.value)
+        val footerPct = centerPct(footerBounds.top.value, footerBounds.bottom.value)
+
+        val logoToTitleGap = titleBounds.top.value - logoBounds.bottom.value
+        val titleToSubtitleGap = subtitleBounds.top.value - titleBounds.bottom.value
+        val subtitleToButtonsGap = buttonsBounds.top.value - subtitleBounds.bottom.value
+        val buttonsToFooterGap = footerBounds.top.value - buttonsBounds.bottom.value
+
+        println(
+            "WELCOME_LAYOUT_PCT: screenH=${screenH}dp logo=${"%.1f".format(logoPct)}% " +
+                "title=${"%.1f".format(titlePct)}% subtitle=${"%.1f".format(subtitlePct)}% " +
+                "buttons=${"%.1f".format(buttonsPct)}% footer=${"%.1f".format(footerPct)}% | " +
+                "gaps(dp): logo->title=${"%.1f".format(logoToTitleGap)}, " +
+                "title->sub=${"%.1f".format(titleToSubtitleGap)}, " +
+                "sub->btns=${"%.1f".format(subtitleToButtonsGap)}, " +
+                "btns->footer=${"%.1f".format(buttonsToFooterGap)}"
+        )
+
+        assertTrue("Expected logo centered around ~30% (got $logoPct%)", logoPct in 24f..36f)
+        assertTrue("Expected title centered around ~42% (got $titlePct%)", titlePct in 37f..47f)
+        assertTrue("Expected subtitle centered around ~47% (got $subtitlePct%)", subtitlePct in 43f..53f)
+        assertTrue("Expected buttons centered around ~58-68% (got $buttonsPct%)", buttonsPct in 56f..69f)
+        assertTrue("Expected footer around ~72% (got $footerPct%)", footerPct in 68f..78f)
+        assertTrue("Expected compact subtitle-to-buttons gap (~32-40dp, got ${subtitleToButtonsGap}dp)", subtitleToButtonsGap in 30f..44f)
     }
 
     @Test

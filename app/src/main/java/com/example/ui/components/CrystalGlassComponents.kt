@@ -1288,7 +1288,7 @@ fun AmarHisabLogoBadge(
                 spotColor = glowSecondary.copy(alpha = if (crystal.isDark) 0.60f else 0.46f)
             )
             .clip(shape)
-            .background(Color(0xFFFEFEFE))
+            .background(Color(0xFF02388F))
             .border(
                 width = 1.8.dp,
                 brush = Brush.linearGradient(

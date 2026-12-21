@@ -134,8 +134,9 @@ class StartupAndSplashOptimizationRobolectricTest {
         composeRule.onNodeWithTag("splash_logo", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("splash_title_english", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("My Reckon", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Multi-Currency Finance", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithText("আমার হিসাব", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("splash_tagline", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("আমার হিসাব", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Multi-Currency Finance", useUnmergedTree = true).assertDoesNotExist()
         assertEquals(0, finishedCount)
 
         // Advance past slide-up (~550ms) and verify "My Reckon" stays strictly on 1 single line

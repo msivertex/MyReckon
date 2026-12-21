@@ -41,15 +41,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.localization.AppStrings
 import com.example.ui.components.AmarHisabLogoBadge
-import com.example.ui.theme.BrandLuxurySerifFamily
 import com.example.ui.theme.DarkCanvasMid
+import com.example.ui.theme.HindSiliguriFamily
 import com.example.ui.theme.OutfitFontFamily
+import com.example.ui.theme.SkyCyanBright
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal val SplashNavyBackground: Color = DarkCanvasMid
 private val SplashNavyAmbientGlow: Color = Color(0xFF142544)
-private val SplashTaglineColor: Color = Color(0xFFCBD5E1)
+private val SplashTaglineColor: Color = SkyCyanBright
 
 internal const val SPLASH_SLIDE_IN_DURATION_MS = 550
 internal const val SPLASH_HOLD_DURATION_MS = 400L
@@ -154,9 +155,7 @@ fun SplashScreen(
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 28.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -176,7 +175,7 @@ fun SplashScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(26.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Column(
                 modifier = Modifier
@@ -191,8 +190,8 @@ fun SplashScreen(
                 Text(
                     text = "My Reckon",
                     style = MaterialTheme.typography.displayLarge.copy(
-                        fontFamily = BrandLuxurySerifFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = brandTitleFontSizeSp.sp,
                         lineHeight = (brandTitleFontSizeSp * 1.15f).sp,
                         letterSpacing = 1.6.sp
@@ -213,16 +212,16 @@ fun SplashScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Multi-Currency Finance",
+                text = "আমার হিসাব",
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
-                    letterSpacing = 1.8.sp
+                    fontFamily = HindSiliguriFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    letterSpacing = 0.sp
                 ),
                 color = SplashTaglineColor,
                 textAlign = TextAlign.Center,

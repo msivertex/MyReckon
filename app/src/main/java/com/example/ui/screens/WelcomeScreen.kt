@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,8 +74,8 @@ import com.example.localization.AppLanguage
 import com.example.localization.AppStrings
 import com.example.ui.components.AmarHisabLogoBadge
 import com.example.ui.components.GoogleGLogo
-import com.example.ui.theme.BrandLuxurySerifFamily
 import com.example.ui.theme.DarkCanvasMid
+import com.example.ui.theme.HindSiliguriFamily
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.SkyCyanBright
 import com.example.ui.theme.SkyCyanPrimary
@@ -84,7 +86,6 @@ private val OpeningDarkSurface: Color = DarkCanvasMid
 private val OpeningDarkAmbientGlow: Color = Color(0xFF132645)
 private val OpeningDarkCardBg: Color = Color(0xFF11192B)
 private val OpeningDarkCardBorder: Color = Color(0x33FFFFFF)
-private val OpeningSubtitleColor: Color = Color(0xFFCBD5E1)
 private val OpeningAttributionColor: Color = Color(0xFF94A3B8)
 private val OpeningNoticeBg: Color = Color(0xFF2B2314)
 private val OpeningNoticeBorder: Color = Color(0x66F59E0B)
@@ -173,7 +174,7 @@ fun WelcomeScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(OpeningDarkSurface)
@@ -197,117 +198,117 @@ fun WelcomeScreen(
             .testTag("welcome_screen"),
         contentAlignment = Alignment.Center
     ) {
+        val viewportHeight = maxHeight
         Column(
             modifier = Modifier
-                .widthIn(max = 460.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Lowered, centered Hero: Confirmed final notebook logo + big WHITE Playfair "My Reckon" + English "Multi-Currency Finance"
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 88.dp, bottom = 20.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(
-                            modifier = Modifier
-                                .size(154.dp)
-                                .scale(haloScale)
-                                .alpha(logoAlpha.value * 0.44f)
-                                .background(
-                                    brush = Brush.radialGradient(
-                                        listOf(
-                                            SkyCyanBright.copy(alpha = 0.36f),
-                                            SkyCyanPrimary.copy(alpha = 0.14f),
-                                            Color.Transparent
-                                        )
-                                    ),
-                                    shape = CircleShape
-                                )
-                        )
-                        AmarHisabLogoBadge(
-                            size = 114.dp,
-                            modifier = Modifier
-                                .scale(logoScale.value)
-                                .alpha(logoAlpha.value)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = titleAlpha.value
-                            translationY = titleSlideY.value
-                        }
-                    ) {
-                        Text(
-                            text = "My Reckon",
-                            style = MaterialTheme.typography.displayLarge.copy(
-                                fontFamily = BrandLuxurySerifFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 44.sp,
-                                lineHeight = 50.sp,
-                                letterSpacing = 1.6.sp
-                            ),
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("welcome_brand_title")
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "Multi-Currency Finance",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = OutfitFontFamily,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
-                                letterSpacing = 1.8.sp
-                            ),
-                            color = OpeningSubtitleColor,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .testTag("welcome_brand_subtitle")
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Bottom Entry Actions: Cyan "Continue with Google" + Outlined "Offline Guest Mode"
             Column(
                 modifier = Modifier
+                    .widthIn(max = 460.dp)
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = buttonsAlpha.value
-                        translationY = buttonsSlideY.value
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .heightIn(min = viewportHeight)
+                    .padding(bottom = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Surface(
-                    color = OpeningDarkCardBg,
-                    shape = RoundedCornerShape(26.dp),
-                    border = BorderStroke(1.dp, OpeningDarkCardBorder),
-                    modifier = Modifier.fillMaxWidth()
+                // 1. Logo centered horizontally (~30% of screen height)
+                Box(
+                    modifier = Modifier.size(114.dp),
+                    contentAlignment = Alignment.Center
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .requiredSize(154.dp)
+                            .scale(haloScale)
+                            .alpha(logoAlpha.value * 0.44f)
+                            .background(
+                                brush = Brush.radialGradient(
+                                    listOf(
+                                        SkyCyanBright.copy(alpha = 0.36f),
+                                        SkyCyanPrimary.copy(alpha = 0.14f),
+                                        Color.Transparent
+                                    )
+                                ),
+                                shape = CircleShape
+                            )
+                    )
+                    AmarHisabLogoBadge(
+                        size = 114.dp,
+                        modifier = Modifier
+                            .scale(logoScale.value)
+                            .alpha(logoAlpha.value)
+                            .testTag("welcome_brand_logo")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // 2. Bold sans "My Reckon" title (~42%) + 3. Cyan "আমার হিসাব" subtitle (~47%)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = titleAlpha.value
+                        translationY = titleSlideY.value
+                    }
+                ) {
+                    Text(
+                        text = "My Reckon",
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 44.sp,
+                            lineHeight = 50.sp,
+                            letterSpacing = 1.6.sp
+                        ),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("welcome_brand_title")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "আমার হিসাব",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = HindSiliguriFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            lineHeight = 24.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        color = SkyCyanBright,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .testTag("welcome_brand_subtitle")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(36.dp))
+
+                // 4. Entry Actions + Developer Footer directly below in the same centered unit
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = buttonsAlpha.value
+                            translationY = buttonsSlideY.value
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        color = OpeningDarkCardBg,
+                        shape = RoundedCornerShape(26.dp),
+                        border = BorderStroke(1.dp, OpeningDarkCardBorder),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("welcome_buttons_card")
+                    ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -413,7 +414,7 @@ fun WelcomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
                     text = stringResource(R.string.developer_attribution),
@@ -432,6 +433,7 @@ fun WelcomeScreen(
                         .padding(bottom = 4.dp)
                         .testTag("welcome_developer_attribution")
                 )
+            }
             }
         }
     }
