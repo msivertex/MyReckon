@@ -10,16 +10,16 @@
 <meta property="og:title" content="My Reckon / আমার হিসাব">
 <meta property="og:description" content="Income, expenses, budgets, loans and DPS, recurring bills, notifications, scanner, avatar, and sync/restore of all customization — in Bangla and English.">
 <meta property="og:url" content="https://msivertex.github.io/MyReckon/">
-<meta property="og:image" content="https://raw.githubusercontent.com/msivertex/MyReckon/main/docs/logo.png">
+<meta property="og:image" content="https://raw.githubusercontent.com/msivertex/MyReckon/main/app/src/main/res/drawable-nodpi/img_amar_hisab_logo.png">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta name="author" content="MSI VERTEX">
-<link rel="icon" href="logo.png">
+<link rel="icon" href="https://raw.githubusercontent.com/msivertex/MyReckon/main/app/src/main/res/drawable-nodpi/img_amar_hisab_logo.png">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Bengali',sans-serif;color:#052e1b;background:#f4fff8;line-height:1.6}
 a{color:inherit}.wrap{max-width:1100px;margin:auto;padding:24px}
 .hero{position:relative;text-align:center;padding:56px 20px 48px;background:radial-gradient(circle at 50% 0,#bbf7d0,#22c55e 55%,#047857);color:#fff}
 .langmenu{position:absolute;top:18px;right:18px;display:flex;gap:8px}.langmenu button{border:1px solid #ffffff88;background:#ffffff2b;color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}.langmenu button[aria-pressed=true]{background:#fff;color:#047857}
-.logo img{width:150px;height:150px;object-fit:contain;filter:drop-shadow(0 12px 24px #0004)}
+.logo img{width:150px;height:150px;object-fit:contain;border-radius:30px;filter:drop-shadow(0 12px 24px #0004)}
 h1{font-size:clamp(44px,9vw,76px);line-height:1.05;margin:14px 0 2px}
 .bnname{font-size:clamp(30px,6vw,48px);font-weight:800;color:#a5f3fc;line-height:1.25}
 .lead{max-width:760px;margin:20px auto;font-size:clamp(17px,3.5vw,21px)}
@@ -30,21 +30,22 @@ h2{font-size:clamp(28px,6vw,42px);text-align:center;margin:52px 0 10px}.intro{te
 .card{background:#fff;border:1px solid #bbf7d0;border-radius:22px;padding:22px;box-shadow:0 10px 30px #052e1b12}.card .ic{font-size:34px}.card h3{margin:8px 0 6px;font-size:20px}.card p{margin:0;color:#345}
 .panel{background:#ecfdf5;border:1px solid #86efac;border-radius:26px;padding:28px;margin:28px 0}.panel h2{margin-top:0}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.step{background:#fff;border-radius:18px;padding:18px}
-.cta{text-align:center;background:#052e1b;color:#fff;border-radius:28px;padding:40px 22px;margin:36px 0}.cta .btn{background:#22c55e}
+.cta{text-align:center;background:#052e1b;color:#fff;border-radius:28px;padding:40px 22px;margin:36px 0}.cta .btn{background:#22c55e}.cta .btn.alt{background:#fff;color:#047857}
 footer{text-align:center;padding:28px;color:#567;font-size:14px}
 @media(max-width:560px){.wrap{padding:16px}.btn{display:block;margin:12px auto;max-width:340px}}
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"My Reckon","alternateName":"আমার হিসাব","operatingSystem":"Android","applicationCategory":"FinanceApplication","inLanguage":["en","bn"],"downloadUrl":"https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk","url":"https://msivertex.github.io/MyReckon/","author":{"@type":"Organization","name":"MSI VERTEX"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"My Reckon","alternateName":"আমার হিসাব","operatingSystem":"Android","applicationCategory":"FinanceApplication","inLanguage":["en","bn"],"downloadUrl":"https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk","url":"https://msivertex.github.io/MyReckon/","author":{"@type":"Organization","name":"MSI VERTEX","url":"https://msivertex.github.io/msivertex-store/"}}</script>
 </head>
 <body>
 <header class="hero">
 <div class="langmenu" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">English</button><button type="button" data-lang="bn" aria-pressed="false">বাংলা</button></div>
-<div class="logo"><img src="logo.png" alt="My Reckon / আমার হিসাব logo"></div>
+<div class="logo"><img src="https://raw.githubusercontent.com/msivertex/MyReckon/main/app/src/main/res/drawable-nodpi/img_amar_hisab_logo.png" alt="My Reckon / আমার হিসাব logo"></div>
 <h1>My Reckon</h1>
 <div class="bnname" lang="bn">আমার হিসাব</div>
 <p class="lead" data-en="Your money, clearly reckoned — income, expenses, budgets, loans and DPS, recurring bills and reminders, with cloud sync that restores everything, customization included." data-bn="আপনার টাকার হিসাব পরিষ্কারভাবে — আয়, খরচ, বাজেট, লোন ও ডিপিএস, নিয়মিত বিল ও রিমাইন্ডার, আর ক্লাউড সিঙ্কে সব কাস্টমাইজেশনসহ সম্পূর্ণ রিস্টোর।"></p>
-<a class="btn" href="https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk" data-en="⬇ Download for Android (APK)" data-bn="⬇ অ্যান্ড্রয়েডের জন্য ডাউনলোড (APK)"></a>
+<a class="btn" href="https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk" data-en="Download for Android (APK)" data-bn="অ্যান্ড্রয়েডের জন্য ডাউনলোড (APK)"></a>
 <a class="btn alt" href="#features" data-en="Explore features" data-bn="ফিচার দেখুন"></a>
+<a class="btn alt" href="https://msivertex.github.io/msivertex-store/" data-en="Visit MSI Vertex Store" data-bn="MSI Vertex Store দেখুন"></a>
 <div class="badges"><span>🌐 Bangla + English</span><span>💱 Multi-currency</span><span>☁️ Sync and restore</span><span>📴 Works offline</span></div>
 </header>
 <main class="wrap">
@@ -74,10 +75,11 @@ footer{text-align:center;padding:28px;color:#567;font-size:14px}
 <section class="cta">
 <h2 data-en="Start reckoning today" data-bn="আজই হিসাব শুরু করুন"></h2>
 <p data-en="Free for Android. Bangla and English. Your data stays yours — on your device and, if you choose, in your synced account." data-bn="অ্যান্ড্রয়েডে ফ্রি। বাংলা ও ইংরেজি। আপনার ডেটা আপনারই — ডিভাইসে এবং চাইলে সিঙ্ক করা অ্যাকাউন্টে।"></p>
-<a class="btn" href="https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk" data-en="⬇ Download MyReckon.apk" data-bn="⬇ MyReckon.apk ডাউনলোড করুন"></a>
+<a class="btn" href="https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk" data-en="Download MyReckon.apk" data-bn="MyReckon.apk ডাউনলোড করুন"></a>
+<a class="btn alt" href="https://msivertex.github.io/msivertex-store/" data-en="MSI Vertex Store" data-bn="MSI Vertex Store"></a>
 </section>
 </main>
-<footer>My Reckon / <span lang="bn">আমার হিসাব</span> · MSI VERTEX · <a href="https://github.com/msivertex/MyReckon">GitHub</a></footer>
+<footer>My Reckon / <span lang="bn">আমার হিসাব</span> · <a href="https://msivertex.github.io/msivertex-store/">MSI Vertex Store</a> · <a href="https://github.com/msivertex/MyReckon">GitHub</a></footer>
 <script>
 const setLang=l=>{document.documentElement.lang=l;document.querySelectorAll('[data-en]').forEach(e=>e.innerHTML=e.dataset[l]);document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===l));try{localStorage.setItem('myreckon-lang',l)}catch(e){}};
 document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>setLang(b.dataset.lang)));
