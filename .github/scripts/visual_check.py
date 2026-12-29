@@ -38,7 +38,11 @@ def nodes(xml):
 def tap_text(labels, name="tap", wait=2):
     xml = dump(name)
     wanted = [x.lower() for x in labels]
-    for node in nodes(xml):
+    all_nodes = nodes(xml)
+    # Exact labels first, so a dialog title containing "Allow" is never tapped
+    # instead of the actual "Don't allow" / "Allow" button.
+    ordered = sorted(all_nodes, key=lambda n: 0 if ((n.attrib.get("text") or "").strip().lower() in wanted or (n.attrib.get("content-desc") or "").strip().lower() in wanted) else 1)
+    for node in ordered:
         text = (node.attrib.get("text") or "").strip()
         desc = (node.attrib.get("content-desc") or "").strip()
         if text.lower() in wanted or desc.lower() in wanted or any(w in text.lower() or w in desc.lower() for w in wanted):
@@ -69,12 +73,20 @@ time.sleep(1)
 
 adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk", timeout=180)
 shell("pm", "clear", PKG)
+for permission in [
+    "android.permission.CAMERA",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+]:
+    shell("pm", "grant", PKG, permission)
 shell("monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
 shot("01-opening", wait=6)
 
 # Guest entry
 if not tap_text(["Offline Guest Mode"], "02-before-guest", wait=4):
-    tap_ratio(0.5, 0.82, wait=4)
+    tap_ratio(0.5, 0.554, wait=4)
 shot("02-after-guest", wait=3)
 
 # Dismiss common setup/permission/update dialogs, without entering personal data
