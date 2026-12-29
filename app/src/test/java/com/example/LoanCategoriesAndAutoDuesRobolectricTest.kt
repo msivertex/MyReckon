@@ -51,77 +51,50 @@ class LoanCategoriesAndAutoDuesRobolectricTest {
 
     @Test
     fun localizedLoanCategoriesAndSubcategories_matchFinalizedBengaliAndEnglishCatalog() {
-        val expenses = BuiltInCategoriesCatalog.defaultsFor(TransactionType.EXPENSE)
-        val incomes = BuiltInCategoriesCatalog.defaultsFor(TransactionType.INCOME)
+        val transfers = BuiltInCategoriesCatalog.defaultsFor(TransactionType.TRANSFER)
 
-        val giveLoan = expenses.firstOrNull { it.id == LoanCategoryCodec.GIVE_LOAN_CATEGORY_ID }
-        assertNotNull(giveLoan)
-        assertEquals("ধার প্রদান", giveLoan!!.label(AppLanguage.BN))
-        assertEquals("Give Loan", giveLoan.label(AppLanguage.EN))
+        val debtReceivables = transfers.firstOrNull { it.id == LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID }
+        assertNotNull(debtReceivables)
+        assertEquals("দেনা ও পাওনা", debtReceivables!!.label(AppLanguage.BN))
+        assertEquals("Debt & Receivables", debtReceivables.label(AppLanguage.EN))
         assertEquals(
-            listOf("ব্যাংক / কার্ড", "মোবাইল ব্যাংকিং (MFS)", "নগদ সহায়তা", "জরুরি ধার"),
-            giveLoan.subcategories.map { it.label(AppLanguage.BN) }
+            listOf("ধার নেওয়া", "ধার পরিশোধ", "ধার দেওয়া", "পাওনা ফেরত"),
+            debtReceivables.subcategories.map { it.label(AppLanguage.BN) }
         )
         assertEquals(
-            listOf("Bank / Card", "Mobile Banking (MFS)", "Cash Help", "Urgent Loan"),
-            giveLoan.subcategories.map { it.label(AppLanguage.EN) }
-        )
-
-        val takeLoan = incomes.firstOrNull { it.id == LoanCategoryCodec.TAKE_LOAN_CATEGORY_ID }
-        assertNotNull(takeLoan)
-        assertEquals("ধার গ্রহণ", takeLoan!!.label(AppLanguage.BN))
-        assertEquals("Take Loan", takeLoan.label(AppLanguage.EN))
-        assertEquals(
-            listOf("ব্যাংক / কার্ড", "মোবাইল ব্যাংকিং (MFS)", "নগদ গ্রহণ", "জরুরি প্রয়োজন"),
-            takeLoan.subcategories.map { it.label(AppLanguage.BN) }
-        )
-        assertEquals(
-            listOf("Bank / Card", "Mobile Banking (MFS)", "Cash Received", "Urgent Need"),
-            takeLoan.subcategories.map { it.label(AppLanguage.EN) }
+            listOf("Borrowed", "Debt Repaid", "Lent", "Loan Returned"),
+            debtReceivables.subcategories.map { it.label(AppLanguage.EN) }
         )
 
-        val loanReceived = incomes.firstOrNull { it.id == LoanCategoryCodec.LOAN_RECEIVED_CATEGORY_ID }
+        val loanReceived = transfers.firstOrNull { it.id == LoanCategoryCodec.LOAN_RECEIVED_TRANSFER_CATEGORY_ID }
         assertNotNull(loanReceived)
-        assertEquals("পাওনা ফেরত", loanReceived!!.label(AppLanguage.BN))
+        assertEquals("ঋণ গ্রহণ", loanReceived!!.label(AppLanguage.BN))
         assertEquals("Loan Received", loanReceived.label(AppLanguage.EN))
         assertEquals(
-            listOf("ব্যাংক / কার্ডে ফেরত", "MFS-এ ফেরত", "নগদ ফেরত", "আংশিক ফেরত"),
+            listOf("ব্যাংক ঋণ", "সমবায় ঋণ", "ব্যবসায়িক ঋণ", "ক্রেডিট কার্ড ঋণ", "অন্যান্য ঋণ"),
             loanReceived.subcategories.map { it.label(AppLanguage.BN) }
         )
         assertEquals(
-            listOf("To Bank / Card", "To MFS", "Cash Return", "Partial Return"),
+            listOf("Bank Loan", "Cooperative Loan", "Business Loan", "Credit Card Loan", "Other Loan"),
             loanReceived.subcategories.map { it.label(AppLanguage.EN) }
         )
 
-        val loanRepaid = expenses.firstOrNull { it.id == LoanCategoryCodec.LOAN_REPAID_CATEGORY_ID }
-        assertNotNull(loanRepaid)
-        assertEquals("ধার শোধ", loanRepaid!!.label(AppLanguage.BN))
-        assertEquals("Loan Repaid", loanRepaid.label(AppLanguage.EN))
-        assertEquals(
-            listOf("ব্যাংক / কার্ড থেকে", "MFS থেকে", "নগদ পরিশোধ", "আংশিক পরিশোধ"),
-            loanRepaid.subcategories.map { it.label(AppLanguage.BN) }
+        // Verify Settings serial ordering places transfer debt/loan categories in user's exact custom sequence
+        val customTransferOrder = listOf(
+            LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID,
+            LoanCategoryCodec.LOAN_RECEIVED_TRANSFER_CATEGORY_ID,
+            "trf_wallet"
         )
-        assertEquals(
-            listOf("From Bank / Card", "From MFS", "Cash Repaid", "Partial Repaid"),
-            loanRepaid.subcategories.map { it.label(AppLanguage.EN) }
-        )
-
-        // Verify Settings serial ordering places loan categories in user's exact custom sequence
-        val customExpenseOrder = listOf(
-            LoanCategoryCodec.GIVE_LOAN_CATEGORY_ID,
-            LoanCategoryCodec.LOAN_REPAID_CATEGORY_ID,
-            "exp_food_dining"
-        )
-        val orderedExpenses = BuiltInCategoriesCatalog.orderedMergedFor(
-            type = TransactionType.EXPENSE,
+        val orderedTransfers = BuiltInCategoriesCatalog.orderedMergedFor(
+            type = TransactionType.TRANSFER,
             overrides = emptyList(),
             deletedIds = emptySet(),
-            savedOrder = customExpenseOrder,
+            savedOrder = customTransferOrder,
             sortMode = CategorySortMode.CUSTOM
         )
-        assertEquals(LoanCategoryCodec.GIVE_LOAN_CATEGORY_ID, orderedExpenses[0].id)
-        assertEquals(LoanCategoryCodec.LOAN_REPAID_CATEGORY_ID, orderedExpenses[1].id)
-        assertEquals("exp_food_dining", orderedExpenses[2].id)
+        assertEquals(LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID, orderedTransfers[0].id)
+        assertEquals(LoanCategoryCodec.LOAN_RECEIVED_TRANSFER_CATEGORY_ID, orderedTransfers[1].id)
+        assertEquals("trf_wallet", orderedTransfers[2].id)
     }
 
     @Test
@@ -252,7 +225,7 @@ class LoanCategoriesAndAutoDuesRobolectricTest {
             UnifiedCategoryDetector.detectTransactionType("রহিম ভাইকে ৫০০০ টাকা ধার প্রদান করেছি")
         )
         assertEquals(
-            LoanCategoryCodec.GIVE_LOAN_CATEGORY_ID,
+            LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID,
             UnifiedCategoryDetector.detectCategory("রহিম ভাইকে ধার প্রদান", TransactionType.EXPENSE).managedCategory.id
         )
         assertEquals(
@@ -260,15 +233,19 @@ class LoanCategoriesAndAutoDuesRobolectricTest {
             UnifiedCategoryDetector.detectTransactionType("করিমের কাছ থেকে ১০০০০ টাকা ধার গ্রহণ")
         )
         assertEquals(
-            LoanCategoryCodec.TAKE_LOAN_CATEGORY_ID,
+            LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID,
             UnifiedCategoryDetector.detectCategory("Take Loan from Karim", TransactionType.INCOME).managedCategory.id
+        )
+        assertEquals(
+            LoanCategoryCodec.LOAN_RECEIVED_TRANSFER_CATEGORY_ID,
+            UnifiedCategoryDetector.detectCategory("Bank Loan received", TransactionType.TRANSFER).managedCategory.id
         )
         assertEquals(
             TransactionType.INCOME,
             UnifiedCategoryDetector.detectTransactionType("রহিমের কাছ থেকে পাওনা ফেরত পেলাম ৩০০০ টাকা")
         )
         assertEquals(
-            LoanCategoryCodec.LOAN_RECEIVED_CATEGORY_ID,
+            LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID,
             UnifiedCategoryDetector.detectCategory("পাওনা ফেরত MFS-এ ফেরত", TransactionType.INCOME).managedCategory.id
         )
         assertEquals(
@@ -276,7 +253,7 @@ class LoanCategoriesAndAutoDuesRobolectricTest {
             UnifiedCategoryDetector.detectTransactionType("করিমকে ৫০০০ টাকা ধার শোধ করলাম")
         )
         assertEquals(
-            LoanCategoryCodec.LOAN_REPAID_CATEGORY_ID,
+            LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID,
             UnifiedCategoryDetector.detectCategory("Loan Repaid to Karim", TransactionType.EXPENSE).managedCategory.id
         )
         assertEquals(
@@ -286,6 +263,24 @@ class LoanCategoriesAndAutoDuesRobolectricTest {
                 title = "Friend",
                 subcategory = "ব্যাংক / কার্ড",
                 note = LoanCategoryCodec.encode("Urgent", LoanCategoryCodec.GIVE_LOAN_CATEGORY_ID)
+            )
+        )
+        assertEquals(
+            LoanCategoryKind.GIVE_LOAN,
+            LoanCategoryCodec.resolveKind(
+                type = TransactionType.TRANSFER,
+                title = "Friend",
+                subcategory = "Lent",
+                note = LoanCategoryCodec.encode("Urgent", LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID)
+            )
+        )
+        assertEquals(
+            LoanCategoryKind.TAKE_LOAN,
+            LoanCategoryCodec.resolveKind(
+                type = TransactionType.TRANSFER,
+                title = "Bank",
+                subcategory = "Bank Loan",
+                note = LoanCategoryCodec.encode("Disbursed", LoanCategoryCodec.LOAN_RECEIVED_TRANSFER_CATEGORY_ID)
             )
         )
     }

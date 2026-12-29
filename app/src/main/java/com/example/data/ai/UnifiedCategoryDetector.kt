@@ -75,45 +75,77 @@ object UnifiedCategoryDetector {
         "আবাসন", "ফ্ল্যাট ভাড়া", "ফ্ল্যাট ভাড়া", "মেস ভাড়া", "মেস ভাড়া", "সার্ভিস চার্জ"
     )
 
+    private val mobileInternetKeywords = listOf(
+        "wifi", "wi-fi", "internet", "broadband", "mobile recharge", "recharge", "telecom",
+        "sim", "esim", "e-sim", "roaming", "data pack", "internet pack", "minute pack", "bundle pack",
+        "zain", "ooredoo", "stc", "grameenphone", "robi", "banglalink", "airtel", "teletalk",
+        "postpaid", "prepaid", "satellite internet", "starlink",
+        "ইন্টারনেট", "ওয়াইফাই", "ওয়াইফাই", "ওয়াই-ফাই", "ব্রডব্যান্ড", "মোবাইল রিচার্জ",
+        "রিচার্জ", "ফ্লেক্সিলোড", "মিনিট প্যাক", "ইন্টারনেট প্যাক", "সিম", "রোমিং"
+    )
+
     private val utilitiesBillKeywords = listOf(
         "electricity", "electric", "power bill", "desco", "dpdc", "nesco", "wasa", "titas",
-        "gas bill", "water bill", "wifi", "internet", "broadband", "utility", "utilities", "bill",
-        "mobile recharge", "recharge", "telecom", "zain", "ooredoo", "stc", "grameenphone",
-        "robi", "banglalink", "airtel", "teletalk", "postpaid", "prepaid", "current bill",
+        "gas bill", "water bill", "utility", "utilities", "bill", "current bill",
         "বিদ্যুৎ", "বিদ্যুৎ বিল", "কারেন্ট বিল", "গ্যাস", "গ্যাস বিল", "পানি", "পানির বিল",
-        "ওয়াসা", "ওয়াসা", "ডেসকো", "ডিপিডিসি", "তিতাস", "ইন্টারনেট", "ওয়াইফাই", "ওয়াইফাই",
-        "ব্রডব্যান্ড", "মোবাইল রিচার্জ", "রিচার্জ", "ফ্লেক্সিলোড", "ইউটিলিটি", "বিল"
+        "ওয়াসা", "ওয়াসা", "ডেসকো", "ডিপিডিসি", "তিতাস", "ইউটিলিটি", "বিল"
     )
 
     private val transportKeywords = listOf(
-        "uber", "pathao", "careem", "cng", "rickshaw", "bus", "metro", "train", "fuel", "petrol",
-        "octane", "diesel", "gasoline", "taxi", "cab", "commute", "transport", "fare", "toll",
-        "parking", "auto", "bike", "car wash", "station",
+        "uber", "pathao", "careem", "cng", "rickshaw", "bus", "metro", "train",
+        "taxi", "cab", "commute", "transport", "fare", "auto", "launch", "boat",
         "রিকশা", "উবার", "পাঠাও", "সিএনজি", "বাস", "বাস ভাড়া", "বাস ভাড়া", "মেট্রো", "মেট্রোরেল",
-        "ট্রেন", "গাড়ি ভাড়া", "গাড়ি ভাড়া", "ভাড়া", "ভাড়া", "যাতায়াত", "যাতায়াত", "পরিবহন",
-        "তেল", "ফুয়েল", "ফুয়েল", "পেট্রোল", "অকটেন", "পার্কিং", "টোল", "ট্যাক্সি"
+        "ট্রেন", "লঞ্চ", "নৌকা", "গাড়ি ভাড়া", "গাড়ি ভাড়া", "ভাড়া", "ভাড়া", "যাতায়াত", "যাতায়াত", "পরিবহন", "ট্যাক্সি"
     )
 
-    private val familyRemittanceKeywords = listOf(
-        "remittance", "send home", "sent home", "family support", "family expense", "parents",
-        "mother", "father", "wife", "home support", "tuition", "school fee", "college fee",
-        "family", "baba", "ma", "ammu", "abbu", "bashay pathiyechi", "deshe pathiyechi",
-        "পরিবার", "পরিবারের", "রেমিট্যান্স", "দেশে পাঠিয়েছি", "দেশে পাঠিয়েছি", "বাসায় পাঠিয়েছি",
-        "বাসায় পাঠিয়েছি", "বাড়িতে পাঠিয়েছি", "বাড়িতে পাঠিয়েছি", "মা-বাবা", "মা বাবা",
-        "আব্বু", "আম্মু", "বউ", "সন্তান", "পড়াশোনা", "পড়াশোনা", "টিউশন", "স্কুল ফি"
+    private val vehicleKeywords = listOf(
+        "fuel", "petrol", "octane", "diesel", "gasoline", "parking", "toll", "car wash",
+        "car service", "bike service", "garage", "workshop", "spare parts", "tyre", "tire",
+        "engine oil", "vehicle", "registration", "fitness",
+        "তেল", "ফুয়েল", "ফুয়েল", "পেট্রোল", "অকটেন", "ডিজেল", "পার্কিং", "টোল",
+        "গাড়ি মেরামত", "গাড়ি মেরামত", "বাইক মেরামত", "সার্ভিসিং", "পার্টস"
+    )
+
+    private val educationKeywords = listOf(
+        "tuition", "school fee", "college fee", "university", "semester", "exam fee", "coaching",
+        "books", "study", "course", "training", "education", "admission",
+        "শিক্ষা", "পড়াশোনা", "পড়াশোনা", "টিউশন", "স্কুল ফি", "কলেজ ফি", "বিশ্ববিদ্যালয়", "কোচিং", "পরীক্ষার ফি", "বই"
+    )
+
+    private val familyKeywords = listOf(
+        "family support", "family expense", "parents", "mother", "father", "wife", "spouse",
+        "children", "elder care", "home support", "family", "baba", "ma", "ammu", "abbu", "pets",
+        "পরিবার", "পরিবারের", "মা-বাবা", "মা বাবা", "আব্বু", "আম্মু", "বউ", "সন্তান", "আত্মীয়", "পোষা প্রাণী"
+    )
+
+    private val sendRemittanceKeywords = listOf(
+        "remittance", "send home", "sent home", "bashay pathiyechi", "deshe pathiyechi",
+        "money abroad", "send to family",
+        "রেমিট্যান্স", "দেশে পাঠিয়েছি", "দেশে পাঠিয়েছি", "বাসায় পাঠিয়েছি", "বাসায় পাঠিয়েছি",
+        "বাড়িতে পাঠিয়েছি", "বাড়িতে পাঠিয়েছি", "দেশে পাঠানো", "বিদেশে টাকা পাঠানো"
     )
 
     private val healthKeywords = listOf(
         "medicine", "pharmacy", "doctor", "hospital", "clinic", "health", "medical", "med", "meds",
         "lab", "test", "diagnostic", "checkup", "dental", "dentist", "surgery", "prescription",
-        "lazz pharma", "apollo", "evercare", "square hospital", "popular diagnostic",
+        "lazz pharma", "apollo", "evercare", "square hospital", "popular diagnostic", "telemedicine",
         "ঔষধ", "ওষুধ", "ডাক্তার", "ডাক্তার ফি", "হাসপাতাল", "ক্লিনিক", "ফার্মেসি",
         "চিকিৎসা", "স্বাস্থ্য", "রক্ত পরীক্ষা", "টেস্ট", "ডায়াগনস্টিক", "ডায়াগনস্টিক", "প্রেসক্রিপশন"
     )
 
+    private val personalCareKeywords = listOf(
+        "salon", "barber", "haircut", "gym", "fitness", "workout", "skin care", "skincare", "laundry", "dry clean",
+        "সেলুন", "স্যালন", "জিম", "ব্যায়াম", "ব্যায়াম", "ত্বকের যত্ন", "লন্ড্রি", "ব্যক্তিগত যত্ন"
+    )
+
+    private val onlineShoppingKeywords = listOf(
+        "daraz", "amazon", "chaldal", "online shopping", "online store", "ecommerce", "delivery charge",
+        "অনলাইন কেনাকাটা", "অনলাইন শপ", "ডেলিভারি চার্জ", "দারাজ"
+    )
+
     private val shoppingKeywords = listOf(
         "shopping", "clothes", "clothing", "apparel", "shirt", "pant", "pants", "shoe", "shoes",
-        "dress", "saree", "panjabi", "electronics", "daraz", "amazon", "aarong", "gadget",
+        "dress", "saree", "panjabi", "electronics", "aarong", "gadget",
         "phone", "laptop", "mall", "store", "shop", "fashion", "watch", "bag", "cosmetics", "perfume",
         "কেনাকাটা", "পোশাক", "জামা", "কাপড়", "কাপড়", "শার্ট", "প্যান্ট", "জুতা", "শপিং",
         "শাড়ি", "শাড়ি", "পাঞ্জাবি", "ইলেকট্রনিক্স", "গ্যাজেট", "মোবাইল ফোন", "কসমেটিকস", "আড়ং", "আড়ং"
@@ -123,9 +155,14 @@ object UnifiedCategoryDetector {
         "subscription", "subscriptions", "netflix", "spotify", "youtube", "icloud", "google one",
         "chatgpt", "openai", "prime video", "hoichoi", "chorki", "bioscope", "apple music",
         "canva", "adobe", "microsoft 365", "domain", "hosting", "vpn", "saas", "digital",
-        "streaming", "app store", "play store", "game", "gaming", "cinema", "movie", "ott",
+        "streaming", "app store", "play store", "ott", "dish bill", "cloud storage",
         "সাবস্ক্রিপশন", "ডিজিটাল", "ডিজিটাল সেবা", "নেটফ্লিক্স", "স্পটিফাই", "ইউটিউব",
-        "হইচই", "চরকি", "স্ট্রিমিং", "সফটওয়্যার", "সফটওয়্যার", "অ্যাপ", "সিনেমা", "বিনোদন", "গেম"
+        "হইচই", "চরকি", "স্ট্রিমিং", "সফটওয়্যার", "সফটওয়্যার", "ডিশ বিল", "ক্লাউড স্টোরেজ"
+    )
+
+    private val entertainmentKeywords = listOf(
+        "cinema", "movie", "movies", "concert", "theme park", "sports", "recreation", "hobby", "gaming", "game",
+        "সিনেমা", "কনসার্ট", "থিম পার্ক", "খেলাধুলা", "বিনোদন", "গেমিং", "গেম"
     )
 
     private val travelKeywords = listOf(
@@ -136,46 +173,114 @@ object UnifiedCategoryDetector {
         "বিমান টিকেট", "রিসোর্ট", "হোটেল বুকিং", "ভিসা", "পাসপোর্ট", "পিকনিক", "ঘুরতে", "কক্সবাজার"
     )
 
-    private val charityGiftsKeywords = listOf(
+    private val donationSadaqahKeywords = listOf(
         "charity", "donation", "donate", "zakat", "sadaqah", "sadaka", "fitra", "mosque", "masjid",
-        "gift", "gifts", "present", "wedding gift", "birthday gift", "salami", "eidi", "help", "tips",
+        "madrasa", "orphanage", "relief", "help for needy",
         "দান", "সদকা", "সদকাহ", "যাকাত", "জাকাত", "ফিতরা", "মসজিদ", "মাদ্রাসা", "এতিমখানা",
-        "উপহার", "গিফট", "সালামি", "ঈদি", "বকশিশ", "অনুদান", "সহযোগিতা"
+        "অনুদান", "ত্রাণ", "সহযোগিতা"
     )
 
-    // --- Income Category Keywords (5 Categories) ---
+    private val religiousFestivalKeywords = listOf(
+        "ramadan", "iftar", "sehri", "eid", "qurbani", "hajj", "umrah", "puja", "christmas",
+        "রমজান", "ইফতার", "সেহরি", "ঈদুল ফিতর", "ঈদুল আযহা", "কোরবানি", "হজ", "ওমরাহ", "পূজা", "বড়দিন"
+    )
+
+    private val giftsKeywords = listOf(
+        "gift", "gifts", "present", "wedding gift", "birthday gift", "salami", "eidi", "tips",
+        "উপহার", "গিফট", "সালামি", "ঈদি", "বকশিশ"
+    )
+
+    private val eventsKeywords = listOf(
+        "wedding", "birthday party", "anniversary", "graduation", "family gathering", "event",
+        "বিয়ে", "বিয়ে", "জন্মদিন", "বার্ষিকী", "অনুষ্ঠান"
+    )
+
+    private val govtDeductionKeywords = listOf(
+        "govt ded", "gov ded", "govt deduction", "government deduction", "govt tax", "govt fee",
+        "সরকারি কর্তন", "সরকারি ফি"
+    )
+
+    private val taxFeesInsuranceKeywords = listOf(
+        "income tax", "tax", "vat", "bank charge", "service fee", "fine", "penalty", "insurance", "legal fee",
+        "আয়কর", "আয়কর", "ট্যাক্স", "ভ্যাট", "ব্যাংক চার্জ", "জরিমানা", "বিমা", "বীমা", "আইনি ফি"
+    )
+
+    private val loanInstallmentKeywords = listOf(
+        "emi", "installment", "instalment", "loan emi", "home loan emi", "car loan emi", "credit card installment",
+        "ইএমআই", "কিস্তি", "ঋণের কিস্তি"
+    )
+
+    private val workBusinessExpenseKeywords = listOf(
+        "office expense", "office supply", "office supplies", "printing", "photocopy", "business expense",
+        "অফিস খরচ", "প্রিন্টিং", "ফটোকপি", "ব্যবসায়িক খরচ", "ব্যবসায়িক খরচ"
+    )
+
+    // --- Income Category Keywords (12 Categories) ---
     private val incomeSalaryKeywords = listOf(
         "salary", "wages", "payroll", "allowance", "stipend", "paycheck", "monthly pay",
         "overtime", "house rent allowance", "medical allowance", "beton", "bhata",
-        "বেতন", "মাসিক বেতন", "ভাতা", "ওভারটাইম", "স্যালারি", "মাইনে"
+        "বেতন", "মাসিক বেতন", "ভাতা", "মাসিক ভাতা", "ওভারটাইম", "স্যালারি", "মাইনে"
     )
 
     private val incomeBonusKeywords = listOf(
         "bonus", "incentive", "incentives", "festival bonus", "eid bonus", "commission",
-        "performance bonus", "reward", "appraisal", "increment", "award", "baksheesh",
-        "বোনাস", "ঈদ বোনাস", "উৎসব বোনাস", "ইনসেনটিভ", "কমিশন", "পুরস্কার", "ইনক্রিমেন্ট"
+        "performance bonus", "appraisal", "increment", "baksheesh",
+        "বোনাস", "ঈদ বোনাস", "উৎসব বোনাস", "ইনসেনটিভ", "কমিশন", "ইনক্রিমেন্ট"
+    )
+
+    private val incomeFreelancingKeywords = listOf(
+        "freelance", "freelancing", "remote work", "upwork", "fiverr", "hourly income", "project income",
+        "ফ্রিল্যান্স", "ফ্রিল্যান্সিং", "রিমোট কাজ", "প্রজেক্ট আয়", "ঘণ্টাভিত্তিক আয়"
+    )
+
+    private val incomeContentSocialKeywords = listOf(
+        "youtube", "facebook", "tiktok", "adsense", "sponsorship", "affiliate", "creator", "content",
+        "ইউটিউব", "ফেসবুক", "টিকটক", "স্পনসরশিপ", "অ্যাফিলিয়েট", "কনটেন্ট"
+    )
+
+    private val incomeRentPropertyKeywords = listOf(
+        "house rent income", "shop rent", "office rent", "land lease", "rent income", "rental income", "property income",
+        "বাসা ভাড়া আয়", "দোকান ভাড়া", "অফিস ভাড়া", "জমি লিজ", "ভাড়া আয়", "ভাড়া আয়"
     )
 
     private val incomeInvestmentReturnKeywords = listOf(
-        "investment return", "business profit", "profit share", "dividend", "roi", "payout",
-        "quarterly return", "monthly profit", "capital return profit",
-        "বিনিয়োগ রিটার্ন", "বিনিয়োগ রিটার্ন", "ব্যবসায়িক লাভ", "ব্যবসায়িক লাভ",
-        "লভ্যাংশ", "ব্যবসায়িক মুনাফা", "ব্যবসায়িক মুনাফা", "মাসিক লাভ", "প্রফিট", "রিটার্ন"
+        "investment return", "investment income", "business profit", "profit share", "dividend", "roi", "payout",
+        "quarterly return", "monthly profit", "capital return profit", "dps", "fdr", "savings certificate", "interest",
+        "বিনিয়োগ রিটার্ন", "বিনিয়োগ রিটার্ন", "বিনিয়োগ থেকে আয়", "ব্যবসায়িক লাভ", "ব্যবসায়িক লাভ",
+        "লভ্যাংশ", "মুনাফা", "মাসিক লাভ", "সঞ্চয়পত্র", "ডিপিএস", "এফডিআর", "প্রফিট", "রিটার্ন"
+    )
+
+    private val incomeRemittanceKeywords = listOf(
+        "remittance", "money from abroad", "family support", "gift money", "inheritance",
+        "রেমিট্যান্স", "বিদেশ থেকে টাকা", "পারিবারিক সহায়তা", "উপহারের টাকা", "উত্তরাধিকার"
+    )
+
+    private val incomeGovtBenefitsKeywords = listOf(
+        "pension", "scholarship", "stipend", "govt allowance", "government allowance", "subsidy", "freedom fighter",
+        "পেনশন", "বৃত্তি", "সরকারি ভাতা", "ভর্তুকি", "মুক্তিযোদ্ধা ভাতা"
+    )
+
+    private val incomeAgricultureKeywords = listOf(
+        "crop", "agriculture", "livestock", "fishery", "dairy", "poultry", "farm",
+        "ফসল", "কৃষি", "গবাদিপশু", "মৎস্য", "দুগ্ধ", "পোল্ট্রি"
+    )
+
+    private val incomeServiceProfessionalKeywords = listOf(
+        "tuition income", "tuition", "coaching", "consultancy", "consulting", "training", "professional fee",
+        "টিউশন", "টিউশনি", "কোচিং", "কনসালটেন্সি", "প্রশিক্ষণ", "পেশাদার"
     )
 
     private val incomeBusinessKeywords = listOf(
-        "business", "side income", "side hustle", "freelance", "freelancing", "client", "project",
-        "consulting", "sales", "shop income", "profit", "revenue", "dividend", "dps", "fdr",
-        "investment", "upwork", "fiverr", "tuition income", "rent income", "rental income",
-        "ব্যবসা", "ব্যবসায়িক", "ব্যবসায়িক", "সাইড ইনকাম", "ফ্রিল্যান্স", "ফ্রিল্যান্সিং",
-        "ক্লায়েন্ট", "ক্লায়েন্ট", "প্রজেক্ট", "বিক্রি", "বিক্রয়", "মুনাফা", "লাভ", "লভ্যাংশ",
-        "দোকান", "টিউশনি", "ভাড়া আয়", "ভাড়া আয়", "বিনিয়োগ", "বিনিয়োগ"
+        "business", "side income", "side hustle", "client", "project", "sales", "shop income",
+        "profit", "revenue", "partnership",
+        "ব্যবসা", "ব্যবসায়িক", "ব্যবসায়িক", "সাইড ইনকাম", "ক্লায়েন্ট", "ক্লায়েন্ট",
+        "বিক্রি", "বিক্রয়", "লাভ", "দোকান"
     )
 
     private val incomeRefundKeywords = listOf(
         "refund", "refunded", "cashback", "cash back", "rebate", "reimbursement", "reimbursed",
-        "reversal", "reversed", "return money", "money back", "chargeback", "discount back",
-        "রিফান্ড", "ক্যাশব্যাক", "ক্যাশ ব্যাক", "ফেরত", "টাকা ফেরত", "রিভার্সাল", "রিইম্বার্সমেন্ট"
+        "reversal", "reversed", "return money", "money back", "chargeback", "discount back", "reward", "prize", "used item",
+        "রিফান্ড", "ক্যাশব্যাক", "ক্যাশ ব্যাক", "ফেরত", "টাকা ফেরত", "রিভার্সাল", "রিইম্বার্সমেন্ট", "পুরস্কার"
     )
 
     // --- Lending / Borrowing / Loan Return / Loan Repayment Keywords ---
@@ -310,9 +415,12 @@ object UnifiedCategoryDetector {
         }
 
         // 3. Also check if user typed the exact label of any built-in/renamed category
+        val isGenericFallbackTarget = targetId in setOf("exp_other", "inc_other", "trf_wallet")
         val matchedItem = activeForType.firstOrNull { it.id == targetId }
-            ?: activeForType.firstOrNull { item -> matchesCustomCategory(lower, item) }
             ?: BuiltInCategoriesCatalog.defaultsFor(type).firstOrNull { it.id == targetId }
+            ?: (if (!isGenericFallbackTarget) BuiltInCategoriesCatalog.byId(targetId) else null)
+            ?: activeForType.firstOrNull { item -> matchesCustomCategory(lower, item) }
+            ?: BuiltInCategoriesCatalog.byId(targetId)
             ?: activeForType.first()
 
         return DetectedCategoryMatch(
@@ -324,24 +432,51 @@ object UnifiedCategoryDetector {
     }
 
     private fun detectTransferCategoryId(lower: String): String = when {
-        listOf("bkash", "nagad", "rocket", "upay", "mfs", "বিকাশ", "নগদ", "রকেট", "উপায়", "উপায়", "ক্যাশ ইন", "ক্যাশ আউট")
-            .any { matchesKeyword(lower, it) } -> "trf_mfs"
-        listOf("bank", "dbbl", "dutch", "city", "brac", "trust", "islami", "sonali", "beftn", "npsb", "ব্যাংক", "ডাচ")
-            .any { matchesKeyword(lower, it) } -> "trf_bank"
+        listOf(
+            "bank loan", "personal loan", "family loan", "friend loan", "business loan",
+            "ব্যাংক ঋণ", "ব্যক্তিগত ঋণ", "পারিবারিক ঋণ", "বন্ধু থেকে ঋণ", "ব্যবসায়িক ঋণ", "ব্যবসায়িক ঋণ"
+        ).any { matchesKeyword(lower, it) } ->
+            com.example.data.model.LoanCategoryCodec.LOAN_RECEIVED_TRANSFER_CATEGORY_ID
+        giveLoanKeywords.any { matchesKeyword(lower, it) } ||
+            takeLoanKeywords.any { matchesKeyword(lower, it) } ||
+            loanReceivedKeywords.any { matchesKeyword(lower, it) } ||
+            loanRepaidKeywords.any { matchesKeyword(lower, it) } ->
+            com.example.data.model.LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID
+        sendRemittanceKeywords.any { matchesKeyword(lower, it) } ->
+            com.example.data.model.LoanCategoryCodec.SEND_REMITTANCE_CATEGORY_ID
+        listOf("dps", "fdr", "savings", "stock", "gold", "sanchaypatra", "ডিপিএস", "এফডিআর", "সঞ্চয়", "সঞ্চয়", "সঞ্চয়পত্র", "শেয়ার", "সোনা")
+            .any { matchesKeyword(lower, it) } -> "trf_savings_investment"
+        listOf("land", "flat", "apartment", "house purchase", "house sale", "জমি", "ফ্ল্যাট", "বাড়ি কেনা", "বাড়ি কেনা")
+            .any { matchesKeyword(lower, it) } -> "trf_land_house"
+        listOf("car purchase", "car sale", "bike purchase", "bike sale", "vehicle purchase", "গাড়ি কেনা", "বাইক কেনা")
+            .any { matchesKeyword(lower, it) } -> "trf_vehicle_purchase_sale"
+        listOf("asset sale", "sell gold", "sell gadget", "সম্পদ বিক্রি")
+            .any { matchesKeyword(lower, it) } -> "trf_asset_sale"
         else -> "trf_wallet"
     }
 
     private fun detectIncomeCategoryId(lower: String): String {
         if (lower.isBlank()) return "inc_salary"
         return when {
-            takeLoanKeywords.any { matchesKeyword(lower, it) } ->
-                com.example.data.model.LoanCategoryCodec.TAKE_LOAN_CATEGORY_ID
-            loanReceivedKeywords.any { matchesKeyword(lower, it) } ->
-                com.example.data.model.LoanCategoryCodec.LOAN_RECEIVED_CATEGORY_ID
+            listOf(
+                "bank loan", "personal loan", "family loan", "friend loan", "business loan",
+                "ব্যাংক ঋণ", "ব্যক্তিগত ঋণ", "পারিবারিক ঋণ", "বন্ধু থেকে ঋণ", "ব্যবসায়িক ঋণ"
+            ).any { matchesKeyword(lower, it) } ->
+                com.example.data.model.LoanCategoryCodec.LOAN_RECEIVED_TRANSFER_CATEGORY_ID
+            takeLoanKeywords.any { matchesKeyword(lower, it) } ||
+                loanReceivedKeywords.any { matchesKeyword(lower, it) } ->
+                com.example.data.model.LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID
             incomeInvestmentReturnKeywords.any { matchesKeyword(lower, it) } ->
                 com.example.data.model.InvestmentReturnCodec.INVESTMENT_RETURN_CATEGORY_ID
             incomeRefundKeywords.any { matchesKeyword(lower, it) } -> "inc_refund"
-            incomeBonusKeywords.any { matchesKeyword(lower, it) } -> "inc_bonus"
+            incomeBonusKeywords.any { matchesKeyword(lower, it) } -> "inc_salary"
+            incomeFreelancingKeywords.any { matchesKeyword(lower, it) } -> "inc_freelancing"
+            incomeContentSocialKeywords.any { matchesKeyword(lower, it) } -> "inc_content_social"
+            incomeRentPropertyKeywords.any { matchesKeyword(lower, it) } -> "inc_rent_property"
+            incomeRemittanceKeywords.any { matchesKeyword(lower, it) } -> "inc_remittance_family"
+            incomeGovtBenefitsKeywords.any { matchesKeyword(lower, it) } -> "inc_govt_benefits"
+            incomeAgricultureKeywords.any { matchesKeyword(lower, it) } -> "inc_agriculture"
+            incomeServiceProfessionalKeywords.any { matchesKeyword(lower, it) } -> "inc_service_professional"
             incomeBusinessKeywords.any { matchesKeyword(lower, it) } -> "inc_business"
             incomeSalaryKeywords.any { matchesKeyword(lower, it) } -> "inc_salary"
             else -> "inc_other"
@@ -365,11 +500,10 @@ object UnifiedCategoryDetector {
         val hasRawGroceryItem = rawGroceryItemKeywords.any { matchesKeyword(lowerForGroceryCheck, it) }
 
         return when {
-            // Lending ("ধার প্রদান") & Loan Repayment ("ধার শোধ") take priority before generic categories
-            giveLoanKeywords.any { matchesKeyword(lower, it) } ->
-                com.example.data.model.LoanCategoryCodec.GIVE_LOAN_CATEGORY_ID
-            loanRepaidKeywords.any { matchesKeyword(lower, it) } ->
-                com.example.data.model.LoanCategoryCodec.LOAN_REPAID_CATEGORY_ID
+            // Lending / Debt Repayment map to Debt & Receivables
+            giveLoanKeywords.any { matchesKeyword(lower, it) } ||
+                loanRepaidKeywords.any { matchesKeyword(lower, it) } ->
+                com.example.data.model.LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID
 
             // Reserve Groceries for explicit market/grocery shopping (not eating out / meals)
             hasStrongGrocery && !hasMealConsumption -> "exp_groceries"
@@ -380,31 +514,69 @@ object UnifiedCategoryDetector {
             // Raw grocery items when no dining/eating context is present
             hasRawGroceryItem -> "exp_groceries"
 
-            // Charity & Gifts (explicit gift/donation/charity/zakat/salami takes priority over generic family/shopping)
-            charityGiftsKeywords.any { matchesKeyword(lower, it) } -> "exp_charity_gifts"
+            // Donation & Sadaqah
+            donationSadaqahKeywords.any { matchesKeyword(lower, it) } -> "exp_donation_sadaqah"
 
-            // Family & Remittance (check before generic transport/other)
-            familyRemittanceKeywords.any { matchesKeyword(lower, it) } -> "exp_family_remittance"
+            // Gifts
+            giftsKeywords.any { matchesKeyword(lower, it) } -> "exp_gifts"
 
-            // Housing & Rent (distinct from Utilities & Bills)
-            housingRentKeywords.any { matchesKeyword(lower, it) } -> "exp_housing_rent"
+            // Religious & Festivals
+            religiousFestivalKeywords.any { matchesKeyword(lower, it) } -> "exp_religious_festivals"
 
-            // Utilities & Bills (electricity, gas, water, Wi-Fi, mobile recharge, telecom)
-            utilitiesBillKeywords.any { matchesKeyword(lower, it) } -> "exp_utilities_bills"
+            // Education
+            educationKeywords.any { matchesKeyword(lower, it) } -> "exp_education"
+
+            // Family (check before generic transport/other)
+            familyKeywords.any { matchesKeyword(lower, it) } ||
+                sendRemittanceKeywords.any { matchesKeyword(lower, it) } -> "exp_family"
+
+            // Mobile & Internet Bills (distinct from Home & Utilities)
+            mobileInternetKeywords.any { matchesKeyword(lower, it) } -> "exp_mobile_internet"
+
+            // Home & Utilities (house rent, electricity, gas, water, service charge)
+            housingRentKeywords.any { matchesKeyword(lower, it) } ||
+                utilitiesBillKeywords.any { matchesKeyword(lower, it) } -> "exp_housing_rent"
 
             // Health & Medical
             healthKeywords.any { matchesKeyword(lower, it) } -> "exp_health"
 
-            // Travel & Vacation (flights, tours, resorts, visa — check before generic transport)
+            // Personal Care
+            personalCareKeywords.any { matchesKeyword(lower, it) } -> "exp_personal_care"
+
+            // Travel & Holidays (flights, tours, resorts, visa — check before generic transport)
             travelKeywords.any { matchesKeyword(lower, it) } -> "exp_travel"
 
-            // Transport & Commute
+            // Vehicle Expenses (fuel, garage, parking, toll)
+            vehicleKeywords.any { matchesKeyword(lower, it) } -> "exp_vehicle"
+
+            // Transport
             transportKeywords.any { matchesKeyword(lower, it) } -> "exp_transport"
 
-            // Subscriptions & Digital Services
+            // Government Deduction
+            govtDeductionKeywords.any { matchesKeyword(lower, it) } -> "exp_govt_deduction"
+
+            // Loan & Installments
+            loanInstallmentKeywords.any { matchesKeyword(lower, it) } -> "exp_loan_installments"
+
+            // Tax, Fees & Insurance
+            taxFeesInsuranceKeywords.any { matchesKeyword(lower, it) } -> "exp_tax_fees_insurance"
+
+            // Digital Subscriptions
             subscriptionsKeywords.any { matchesKeyword(lower, it) } -> "exp_subscriptions"
 
-            // Shopping & Apparel
+            // Entertainment
+            entertainmentKeywords.any { matchesKeyword(lower, it) } -> "exp_entertainment"
+
+            // Events
+            eventsKeywords.any { matchesKeyword(lower, it) } -> "exp_events"
+
+            // Work & Business
+            workBusinessExpenseKeywords.any { matchesKeyword(lower, it) } -> "exp_work_business"
+
+            // Online Shopping
+            onlineShoppingKeywords.any { matchesKeyword(lower, it) } -> "exp_online_shopping"
+
+            // Shopping
             shoppingKeywords.any { matchesKeyword(lower, it) } -> "exp_shopping"
 
             else -> "exp_other"

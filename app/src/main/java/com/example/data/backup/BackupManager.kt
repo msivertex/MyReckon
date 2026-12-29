@@ -576,6 +576,12 @@ object BackupManager {
             }
         }
 
+        com.example.data.model.CategorySystemMigrator.migrateDatabaseAndPrefs(
+            db = db,
+            prefsRepo = prefsRepo,
+            force = true
+        )
+
         return txList.size
     }
 

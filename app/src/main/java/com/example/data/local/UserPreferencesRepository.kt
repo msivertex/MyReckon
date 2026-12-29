@@ -117,7 +117,8 @@ data class UserPrefs(
     val notifPeriodicSummaryEnabled: Boolean = true,
     val notifBackupEnabled: Boolean = true,
     val lastUserBackupAtMillis: Long = 0L,
-    val recurringBills: List<RecurringBillItem> = emptyList()
+    val recurringBills: List<RecurringBillItem> = emptyList(),
+    val categoryCatalogSchemaVersion: Int = 0
 ) {
     val userCountry: AppCountry
         get() = AppCountry.fromCode(userCountryCode)
@@ -263,6 +264,7 @@ class UserPreferencesRepository(private val context: Context) {
         val NOTIF_BACKUP = booleanPreferencesKey("notif_backup_enabled")
         val LAST_USER_BACKUP_AT = longPreferencesKey("last_user_backup_at_millis")
         val RECURRING_BILLS_JSON = stringPreferencesKey("recurring_bills_json")
+        val CATEGORY_CATALOG_SCHEMA_VERSION = intPreferencesKey("category_catalog_schema_version")
     }
 
     val userPrefs: Flow<UserPrefs> = context.dataStore.data.map { prefs ->
@@ -424,7 +426,8 @@ class UserPreferencesRepository(private val context: Context) {
             notifPeriodicSummaryEnabled = prefs[Keys.NOTIF_PERIODIC_SUMMARY] ?: true,
             notifBackupEnabled = prefs[Keys.NOTIF_BACKUP] ?: true,
             lastUserBackupAtMillis = (prefs[Keys.LAST_USER_BACKUP_AT] ?: 0L).coerceAtLeast(0L),
-            recurringBills = RecurringBillItem.decodeListFromJson(prefs[Keys.RECURRING_BILLS_JSON] ?: "")
+            recurringBills = RecurringBillItem.decodeListFromJson(prefs[Keys.RECURRING_BILLS_JSON] ?: ""),
+            categoryCatalogSchemaVersion = prefs[Keys.CATEGORY_CATALOG_SCHEMA_VERSION] ?: 0
         ).also { resolved ->
             StartupThemeCache.syncFromPrefs(context, resolved)
             if (resolved.customLabelTranslationsJson.isNotBlank()) {
@@ -1557,6 +1560,48 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun applyCategoryCatalogMigration(
+        overrides: List<ManagedCategoryItem>,
+        deletedIds: Set<String>,
+        expenseOrder: List<String>,
+        incomeOrder: List<String>,
+        transferOrder: List<String>,
+        schemaVersion: Int
+    ) {
+        context.dataStore.edit { prefs ->
+            if (overrides.isEmpty()) {
+                prefs.remove(Keys.MANAGED_CATEGORIES_JSON)
+            } else {
+                prefs[Keys.MANAGED_CATEGORIES_JSON] = BuiltInCategoriesCatalog.encodeOverridesToJson(overrides)
+            }
+            val cleanDeleted = deletedIds.filter { it.isNotBlank() }
+            if (cleanDeleted.isEmpty()) {
+                prefs.remove(Keys.DELETED_CATEGORY_IDS)
+            } else {
+                prefs[Keys.DELETED_CATEGORY_IDS] = cleanDeleted.joinToString(",")
+            }
+            val cleanExpense = expenseOrder.filter { it.isNotBlank() }.distinct()
+            if (cleanExpense.isEmpty()) {
+                prefs.remove(Keys.CATEGORY_ORDER_EXPENSE)
+            } else {
+                prefs[Keys.CATEGORY_ORDER_EXPENSE] = cleanExpense.joinToString(",")
+            }
+            val cleanIncome = incomeOrder.filter { it.isNotBlank() }.distinct()
+            if (cleanIncome.isEmpty()) {
+                prefs.remove(Keys.CATEGORY_ORDER_INCOME)
+            } else {
+                prefs[Keys.CATEGORY_ORDER_INCOME] = cleanIncome.joinToString(",")
+            }
+            val cleanTransfer = transferOrder.filter { it.isNotBlank() }.distinct()
+            if (cleanTransfer.isEmpty()) {
+                prefs.remove(Keys.CATEGORY_ORDER_TRANSFER)
+            } else {
+                prefs[Keys.CATEGORY_ORDER_TRANSFER] = cleanTransfer.joinToString(",")
+            }
+            prefs[Keys.CATEGORY_CATALOG_SCHEMA_VERSION] = schemaVersion
+        }
+    }
+
     suspend fun resetCategoriesToDefault() {
         context.dataStore.edit { prefs ->
             prefs.remove(Keys.CATEGORY_ORDER_EXPENSE)
@@ -1565,6 +1610,8 @@ class UserPreferencesRepository(private val context: Context) {
             prefs.remove(Keys.MANAGED_CATEGORIES_JSON)
             prefs.remove(Keys.DELETED_CATEGORY_IDS)
             prefs[Keys.CATEGORY_SORT_MODE] = CategorySortMode.DEFAULT.name
+            prefs[Keys.CATEGORY_CATALOG_SCHEMA_VERSION] =
+                com.example.data.model.CategorySystemMigrator.CURRENT_SCHEMA_VERSION
         }
     }
 

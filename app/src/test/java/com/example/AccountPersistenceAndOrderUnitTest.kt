@@ -57,7 +57,7 @@ class AccountPersistenceAndOrderUnitTest {
             monthlyBudgetsByCurrency = mapOf("KWD" to 320.0, "BDT" to 45000.0, "USD" to 500.0),
             accountOrder = listOf(3L, 1L, 2L),
             categoryOrderExpense = listOf("custom_exp_govt_ded", "exp_transport", "exp_food_dining"),
-            categoryOrderIncome = listOf("inc_bonus", "inc_salary"),
+            categoryOrderIncome = listOf("inc_business", "inc_salary"),
             categorySortMode = CategorySortMode.CUSTOM,
             managedCategoryOverrides = listOf(customCat),
             deletedCategoryIds = setOf("exp_gifts"),

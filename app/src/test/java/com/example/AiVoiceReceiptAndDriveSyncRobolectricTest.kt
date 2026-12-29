@@ -1734,19 +1734,24 @@ class AiVoiceReceiptAndDriveSyncRobolectricTest {
     fun expandedIncomeAndExpenseCategories_andUnifiedDetectionWorkIdenticallyAcrossAllFlows() {
         val incomeCategories = com.example.data.model.BuiltInCategoriesCatalog.defaultsFor(TransactionType.INCOME)
         val expenseCategories = com.example.data.model.BuiltInCategoriesCatalog.defaultsFor(TransactionType.EXPENSE)
+        val transferCategories = com.example.data.model.BuiltInCategoriesCatalog.defaultsFor(TransactionType.TRANSFER)
 
-        // 1. Verify all 8 Income Categories
+        // 1. Verify all 12 Income Categories
         val expectedIncomeBn = listOf(
             "বেতন ও ভাতা",
-            "বোনাস ও ইনসেনটিভ",
-            "ব্যবসায়িক লাভ / বিনিয়োগ রিটার্ন",
-            "ব্যবসা ও সাইড ইনকাম",
-            "রিফান্ড ও ক্যাশব্যাক",
-            "ধার গ্রহণ",
-            "পাওনা ফেরত",
+            "ব্যবসা",
+            "ফ্রিল্যান্সিং ও রিমোট কাজ",
+            "কনটেন্ট ও সোশ্যাল মিডিয়া",
+            "ভাড়া ও সম্পত্তি",
+            "বিনিয়োগ আয়",
+            "রেমিট্যান্স ও পরিবার",
+            "সরকারি ও সামাজিক ভাতা",
+            "কৃষি ও উৎপাদন",
+            "সেবা ও পেশাগত আয়",
+            "বিক্রয়, রিফান্ড ও রিওয়ার্ড",
             "অন্যান্য আয়"
         )
-        assertEquals(8, incomeCategories.size)
+        assertEquals(12, incomeCategories.size)
         expectedIncomeBn.forEach { expected ->
             assertTrue(
                 "Income catalog must include '$expected'",
@@ -1754,30 +1759,41 @@ class AiVoiceReceiptAndDriveSyncRobolectricTest {
             )
         }
 
-        // 2. Verify all 14 Expense Categories
+        // 2. Verify all 24 Expense Categories and 9 Transfer Categories
         val expectedExpenseBn = listOf(
             "খাবার ও ডাইনিং",
             "বাজার ও গ্রোসারি",
-            "বাসা ভাড়া ও আবাসন",
-            "ইউটিলিটি ও বিল",
-            "যাতায়াত ও পরিবহন",
-            "পরিবার ও রেমিট্যান্স",
+            "যাতায়াত",
+            "কেনাকাটা",
+            "অনলাইন কেনাকাটা",
+            "বাসা ও ইউটিলিটি",
+            "মোবাইল ও ইন্টারনেট বিল",
+            "ডিজিটাল সাবস্ক্রিপশন",
+            "পরিবার",
+            "শিক্ষা",
             "স্বাস্থ্য ও চিকিৎসা",
-            "কেনাকাটা ও পোশাক",
-            "সাবস্ক্রিপশন ও ডিজিটাল সেবা",
+            "ব্যক্তিগত যত্ন",
+            "দান ও সদকা",
+            "ধর্মীয় ও উৎসব",
+            "উপহার",
+            "অনুষ্ঠান",
+            "বিনোদন",
             "ভ্রমণ ও ছুটি",
-            "দান ও উপহার",
-            "ধার প্রদান",
-            "ধার শোধ",
+            "সরকারি কর্তন",
+            "কর, ফি ও বিমা",
+            "গাড়ি ও যানবাহন খরচ",
+            "কাজ ও ব্যবসা",
+            "ঋণ ও কিস্তি",
             "অন্যান্য খরচ"
         )
-        assertEquals(14, expenseCategories.size)
+        assertEquals(24, expenseCategories.size)
         expectedExpenseBn.forEach { expected ->
             assertTrue(
                 "Expense catalog must include '$expected'",
                 expenseCategories.any { it.bn == expected }
             )
         }
+        assertEquals(9, transferCategories.size)
 
         val accounts = listOf(
             AccountEntity(
@@ -1793,15 +1809,15 @@ class AiVoiceReceiptAndDriveSyncRobolectricTest {
 
         // 3. Verify identical detection across UnifiedCategoryDetector (+ Entry), Voice, and Receipt Scan
         val voiceCases = listOf(
-            "ঈদ বোনাস ১০০০০ টাকা পেয়েছি" to ("inc_bonus" to TransactionType.INCOME),
+            "ঈদ বোনাস ১০০০০ টাকা পেয়েছি" to ("inc_salary" to TransactionType.INCOME),
             "দারাজ রিফান্ড ৫০০ টাকা ঢুকেছে" to ("inc_refund" to TransactionType.INCOME),
-            "ফ্রিল্যান্সিং থেকে ১৫০০০ টাকা পেয়েছি" to ("inc_business" to TransactionType.INCOME),
+            "ফ্রিল্যান্সিং থেকে ১৫০০০ টাকা পেয়েছি" to ("inc_freelancing" to TransactionType.INCOME),
             "বাসা ভাড়া ১২০০০ টাকা দিয়েছি" to ("exp_housing_rent" to TransactionType.EXPENSE),
-            "বিদ্যুৎ বিল ১৫০০ টাকা বিকাশ থেকে" to ("exp_utilities_bills" to TransactionType.EXPENSE),
-            "পরিবারের জন্য ৫০০০ টাকা খরচ" to ("exp_family_remittance" to TransactionType.EXPENSE),
+            "বিদ্যুৎ বিল ১৫০০ টাকা বিকাশ থেকে" to ("exp_housing_rent" to TransactionType.EXPENSE),
+            "পরিবারের জন্য ৫০০০ টাকা খরচ" to ("exp_family" to TransactionType.EXPENSE),
             "নেটফ্লিক্স সাবস্ক্রিপশন ৮০০ টাকা" to ("exp_subscriptions" to TransactionType.EXPENSE),
             "কক্সবাজার ভ্রমণ ফ্লাইট টিকেট ৬০০০ টাকা" to ("exp_travel" to TransactionType.EXPENSE),
-            "মসজিদে দান ৫০০ টাকা" to ("exp_charity_gifts" to TransactionType.EXPENSE),
+            "মসজিদে দান ৫০০ টাকা" to ("exp_donation_sadaqah" to TransactionType.EXPENSE),
             "দুপুরের খাবার ২৫০ টাকা" to ("exp_food_dining" to TransactionType.EXPENSE),
             "কাঁচাবাজার ৮০০ টাকা" to ("exp_groceries" to TransactionType.EXPENSE)
         )
@@ -1832,7 +1848,7 @@ class AiVoiceReceiptAndDriveSyncRobolectricTest {
         )
         assertNotNull(netflixReceipt)
         assertEquals("exp_subscriptions", netflixReceipt?.managedCategoryId)
-        assertEquals("সাবস্ক্রিপশন ও ডিজিটাল সেবা", netflixReceipt?.managedCategoryLabel)
+        assertEquals("ডিজিটাল সাবস্ক্রিপশন", netflixReceipt?.managedCategoryLabel)
 
         val refundReceipt = com.example.data.ai.LocalReceiptTextParser.parseRawReceiptText(
             rawText = "Daraz Order Refund Cash In\nAmount: BDT 1250\nTrxID: RFND9912",

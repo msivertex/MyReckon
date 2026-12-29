@@ -360,11 +360,15 @@ object FirestoreReconcileMerger {
 
         // 5. Category Budgets: keep local limits intact, import cloud-only category budgets.
         val localBudgetKeys = local.categoryBudgets.map { it.categoryName }.toSet()
-        val budgetsToInsert = cloud.categoryBudgets
+        val rawCloudBudgets = cloud.categoryBudgets
             .filter { it.categoryName.isNotBlank() && it.categoryName !in localBudgetKeys }
             .map { CategoryBudgetEntity(categoryName = it.categoryName, limitAmount = it.limitAmount) }
+        val budgetsToInsert = com.example.data.model.CategorySystemMigrator
+            .migrateCategoryBudgets(rawCloudBudgets)
+            .filter { it.categoryName !in localBudgetKeys }
 
-        // 6. Managed Categories: preserve local overrides, append cloud-only categories not deleted locally.
+        // 6. Managed Categories: preserve local overrides, append cloud-only categories not deleted locally,
+        //    and migrate any legacy default snapshots idempotently so old defaults are never duplicated.
         val localCatIds = local.prefs.managedCategoryOverrides.map { it.id }.toSet()
         val cloudOnlyCategories = cloud.categories
             .sortedBy { it.sortOrder }
@@ -375,12 +379,27 @@ object FirestoreReconcileMerger {
                     cat.id !in local.prefs.deletedCategoryIds &&
                     docKey !in pendingDeleteKeys
             }
-        val mergedManagedCategories = local.prefs.managedCategoryOverrides + cloudOnlyCategories
-        val activeMergedCatIds = mergedManagedCategories.map { it.id }.toSet()
-        val mergedDeletedCategoryIds = (local.prefs.deletedCategoryIds +
+        val rawMergedManagedCategories = local.prefs.managedCategoryOverrides + cloudOnlyCategories
+        val rawActiveMergedCatIds = rawMergedManagedCategories.map { it.id }.toSet()
+        val rawMergedDeletedCategoryIds = (local.prefs.deletedCategoryIds +
             cloud.profile?.deletedCategoryIds.orEmpty().filter { it.isNotBlank() })
-            .filterNot { it in activeMergedCatIds }
+            .filterNot { it in rawActiveMergedCatIds }
             .toSet()
+        val migratedCats = com.example.data.model.CategorySystemMigrator.migrateCategoryPrefs(
+            overrides = rawMergedManagedCategories,
+            deletedIds = rawMergedDeletedCategoryIds,
+            expenseOrder = local.prefs.categoryOrderExpense,
+            incomeOrder = local.prefs.categoryOrderIncome,
+            transferOrder = local.prefs.categoryOrderTransfer
+        )
+        val mergedManagedCategories = migratedCats.managedCategoryOverrides
+        val mergedDeletedCategoryIds = migratedCats.deletedCategoryIds
+        val customCatIds = mergedManagedCategories.filter { !it.isBuiltIn }.map { it.id }.toSet()
+        val migratedTransactionsToInsert = transactionsToInsert.map { tx ->
+            com.example.data.model.CategorySystemMigrator.migrateTransaction(tx, customCatIds)
+        }
+        transactionsToInsert.clear()
+        transactionsToInsert.addAll(migratedTransactionsToInsert)
 
         // 7. Monthly Budgets by Currency: keep local values, fill cloud-only currencies.
         val cloudCurrencyBudgets = FirestorePayloadMapper.extractCurrencyBudgets(cloud.profile?.monthlyBudgetsByCurrency)

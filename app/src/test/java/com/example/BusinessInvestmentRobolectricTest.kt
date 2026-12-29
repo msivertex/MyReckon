@@ -306,8 +306,8 @@ class BusinessInvestmentRobolectricTest {
             .performScrollTo()
             .performTextInput("12000")
 
-        // Select Business Profit / Investment Return category chip
-        composeRule.onNodeWithText("ব্যবসায়িক লাভ / বিনিয়োগ রিটার্ন", substring = true)
+        // Select Investment Income category chip
+        composeRule.onNodeWithText("বিনিয়োগ আয়", substring = true)
             .performScrollTo()
             .performClick()
         composeRule.waitForIdle()
@@ -334,7 +334,7 @@ class BusinessInvestmentRobolectricTest {
         // Switch back to Income mode and save Business Profit transaction
         composeRule.onNodeWithTag("tx_mode_INCOME").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("ব্যবসায়িক লাভ / বিনিয়োগ রিটার্ন", substring = true)
+        composeRule.onNodeWithText("বিনিয়োগ আয়", substring = true)
             .performScrollTo()
             .performClick()
         composeRule.waitForIdle()

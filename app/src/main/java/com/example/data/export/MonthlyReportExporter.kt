@@ -202,13 +202,13 @@ object MonthlyReportExporter {
         }
 
         val totalIncome = monthTx
-            .filter { it.type == TransactionType.INCOME }
+            .filter { com.example.data.model.LoanCategoryCodec.countsAsOrdinaryIncome(it, state.prefs, state.loans) }
             .sumOf { toMainCurrency(it) }
         val totalExpense = monthTx
-            .filter { it.type == TransactionType.EXPENSE }
+            .filter { com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, state.prefs, state.loans) }
             .sumOf { toMainCurrency(it) }
         val prevExpense = prevMonthTx
-            .filter { it.type == TransactionType.EXPENSE }
+            .filter { com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, state.prefs, state.loans) }
             .sumOf { toMainCurrency(it) }
 
         val perCurrencyTotals = monthTx
@@ -216,8 +216,12 @@ object MonthlyReportExporter {
             .map { (curCode, list) ->
                 CurrencyMonthlyTotals(
                     currencyCode = curCode,
-                    income = list.filter { it.type == TransactionType.INCOME }.sumOf { it.amount },
-                    expense = list.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount },
+                    income = list.filter {
+                        com.example.data.model.LoanCategoryCodec.countsAsOrdinaryIncome(it, state.prefs, state.loans)
+                    }.sumOf { it.amount },
+                    expense = list.filter {
+                        com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, state.prefs, state.loans)
+                    }.sumOf { it.amount },
                     transferOut = list.filter { it.type == TransactionType.TRANSFER }.sumOf { it.amount }
                 )
             }
@@ -244,7 +248,7 @@ object MonthlyReportExporter {
 
         val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val peakAmount = monthTx
-            .filter { it.type == TransactionType.EXPENSE }
+            .filter { com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, state.prefs, state.loans) }
             .groupBy { dayFmt.format(Date(it.timestamp)) }
             .values
             .maxOfOrNull { list -> list.sumOf { toMainCurrency(it) } } ?: 0.0
@@ -261,7 +265,9 @@ object MonthlyReportExporter {
         }
 
         val breakdown = com.example.data.model.LoanCategoryCodec.aggregateCategorySpend(
-            transactions = monthTx.filter { it.type == TransactionType.EXPENSE },
+            transactions = monthTx.filter {
+                com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, state.prefs, state.loans)
+            },
             prefs = state.prefs,
             loans = state.loans,
             totalBase = totalExpense,

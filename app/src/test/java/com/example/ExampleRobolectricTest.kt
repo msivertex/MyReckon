@@ -1481,7 +1481,7 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithText("My Reckon").assertIsDisplayed()
         composeRule.onNodeWithText("Multi-Currency Finance").assertIsDisplayed()
         composeRule.onNodeWithTag("about_version_badge").assertIsDisplayed()
-        composeRule.onNodeWithText("সংস্করণ 1.2.0").assertIsDisplayed()
+        composeRule.onNodeWithText("সংস্করণ 1.3.0").assertIsDisplayed()
         composeRule.onNodeWithText(
             "My Reckon একটি আধুনিক ও সুরক্ষিত ব্যক্তিগত অর্থ ব্যবস্থাপনা অ্যাপ। আপনার আয়, ব্যয়, ঋণ, বাজেট ও ওয়ালেট নিয়ন্ত্রণ করুন সহজ ও স্বচ্ছভাবে।"
         ).assertIsDisplayed()
@@ -1592,7 +1592,7 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("categories_tab_INCOME").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("category_card_inc_salary").assertIsDisplayed()
-        composeRule.onNodeWithText("বেতন ও আয়").assertIsDisplayed()
+        composeRule.onNodeWithText("বেতন ও ভাতা").assertIsDisplayed()
         composeRule.onNodeWithTag("category_builtin_badge_inc_salary", useUnmergedTree = true)
             .assertIsDisplayed()
         composeRule.onNodeWithTag("category_drag_handle_inc_salary", useUnmergedTree = true)
@@ -1603,7 +1603,7 @@ class ExampleRobolectricTest {
         useDark = true
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("category_card_trf_wallet").assertIsDisplayed()
-        composeRule.onNodeWithText("ওয়ালেট ট্রান্সফার").assertIsDisplayed()
+        composeRule.onNodeWithText("নিজের অ্যাকাউন্ট ট্রান্সফার").assertIsDisplayed()
         composeRule.onNodeWithTag("category_drag_handle_trf_wallet", useUnmergedTree = true)
             .assertIsDisplayed()
 
@@ -1874,7 +1874,7 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("categories_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("categories_list").performScrollToNode(hasText("ফ্রিল্যান্স বোনাস"))
         composeRule.onNodeWithText("ফ্রিল্যান্স বোনাস").assertIsDisplayed()
-        composeRule.onNodeWithText("৬").assertIsDisplayed()
+        composeRule.onNodeWithText("১৩").assertIsDisplayed()
 
         // 4. Tap the newly created category -> opens Edit screen pre-filled with subcategory & delete icon
         composeRule.onNodeWithText("ফ্রিল্যান্স বোনাস").performClick()
@@ -1899,10 +1899,10 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("confirm_delete_category_button").performClick()
         composeRule.waitForIdle()
 
-        // Returns to list, deleted category is gone, live Income count back to 5 ("৫")
+        // Returns to list, deleted category is gone, live Income count back to 12 ("১২")
         composeRule.onNodeWithTag("categories_screen").assertIsDisplayed()
         composeRule.onNodeWithText("ফ্রিল্যান্স বোনাস").assertDoesNotExist()
-        composeRule.onNodeWithText("৫").assertIsDisplayed()
+        composeRule.onNodeWithText("১২").assertIsDisplayed()
 
         // 5. Delete a built-in category, then test "ডিফল্ট পুনরুদ্ধার করুন" restores it
         composeRule.onNodeWithTag("categories_tab_EXPENSE").performClick()

@@ -15,10 +15,21 @@
 .cxx
 local.properties
 .env
+.env.*
+!.env.example
 debug.keystore
+debug.keystore.base64
 *-debug.log
 # Signing keys - never commit. debug.keystore (above) is created in CI from the DEBUG_KEYSTORE_BASE64 secret; a release keystore must only live in GitHub Actions secrets.
 *.jks
 *.keystore
 *.p12
 keystore.properties
+# Build & APK/AAB binaries - never commit (CI builds and publishes MyReckon.apk via GitHub Releases)
+*.apk
+*.aab
+/apk/
+/.build-outputs/
+# AI Studio local metadata and uploaded chat attachments
+/.aistudio/
+/public/assets/aistudio/

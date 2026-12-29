@@ -110,7 +110,7 @@ class AccountPersistenceOrderAndPlanUiRobolectricTest {
             monthlyBudgetsByCurrency = mapOf("KWD" to 320.0, "BDT" to 45000.0, "USD" to 500.0),
             accountOrder = listOf(3L, 1L, 2L),
             categoryOrderExpense = listOf("custom_exp_govt_ded", "exp_transport", "exp_food_dining"),
-            categoryOrderIncome = listOf("inc_bonus", "inc_salary"),
+            categoryOrderIncome = listOf("inc_business", "inc_salary"),
             categorySortMode = CategorySortMode.CUSTOM,
             managedCategoryOverrides = listOf(customCat),
             deletedCategoryIds = setOf("exp_gifts"),
@@ -146,7 +146,7 @@ class AccountPersistenceOrderAndPlanUiRobolectricTest {
             monthlyBudgetsByCurrency = mapOf("KWD" to 320.0, "BDT" to 45000.0, "USD" to 500.0),
             accountOrder = listOf(3L, 1L, 2L),
             categoryOrderExpense = listOf("custom_exp_govt_ded", "exp_transport", "exp_food_dining"),
-            categoryOrderIncome = listOf("inc_bonus", "inc_salary"),
+            categoryOrderIncome = listOf("inc_business", "inc_salary"),
             categorySortMode = "CUSTOM",
             deletedCategoryIds = listOf("exp_gifts"),
             homeSectionOrder = listOf("RECENT", "BUDGET"),
@@ -193,7 +193,7 @@ class AccountPersistenceOrderAndPlanUiRobolectricTest {
         assertEquals(500.0, restored.monthlyBudgetFor("USD"), 0.01)
         assertEquals(listOf(3L, 1L, 2L), restored.accountOrder)
         assertEquals(listOf("custom_exp_govt_ded", "exp_transport", "exp_food_dining"), restored.categoryOrderExpense)
-        assertEquals(listOf("inc_bonus", "inc_salary"), restored.categoryOrderIncome)
+        assertEquals(listOf("inc_business", "inc_salary"), restored.categoryOrderIncome)
         assertEquals(CategorySortMode.CUSTOM, restored.categorySortMode)
         assertEquals(1, restored.managedCategoryOverrides.size)
         assertEquals("সরকারি কর্তন।", restored.managedCategoryOverrides.first().bn)

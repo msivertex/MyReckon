@@ -93,7 +93,9 @@ object NotificationBatch2Triggers {
         candidateExpense: TransactionEntity,
         allTransactions: List<TransactionEntity>
     ): UnusualSpendDetection? {
-        if (candidateExpense.type != TransactionType.EXPENSE || candidateExpense.amount <= 0.0) {
+        if (!com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(candidateExpense) ||
+            candidateExpense.amount <= 0.0
+        ) {
             return null
         }
         val candidateCurrency = AppCurrency.fromCode(candidateExpense.currencyCode).code
@@ -103,7 +105,9 @@ object NotificationBatch2Triggers {
         val priorAmounts = allTransactions
             .asSequence()
             .filter { tx ->
-                if (tx.type != TransactionType.EXPENSE || tx.amount <= 0.0) return@filter false
+                if (!com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(tx) || tx.amount <= 0.0) {
+                    return@filter false
+                }
                 if (candidateExpense.id > 0L) {
                     if (tx.id == candidateExpense.id) return@filter false
                 } else {
@@ -676,12 +680,16 @@ object NotificationBatch2Triggers {
             if (tx.amount <= 0.0) continue
             when (tx.type) {
                 TransactionType.INCOME -> {
-                    income += marketSnapshot.convertCurrencyCode(tx.amount, tx.currencyCode, targetCurrency)
-                    count++
+                    if (com.example.data.model.LoanCategoryCodec.countsAsOrdinaryIncome(tx)) {
+                        income += marketSnapshot.convertCurrencyCode(tx.amount, tx.currencyCode, targetCurrency)
+                        count++
+                    }
                 }
                 TransactionType.EXPENSE -> {
-                    expense += marketSnapshot.convertCurrencyCode(tx.amount, tx.currencyCode, targetCurrency)
-                    count++
+                    if (com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(tx)) {
+                        expense += marketSnapshot.convertCurrencyCode(tx.amount, tx.currencyCode, targetCurrency)
+                        count++
+                    }
                 }
                 TransactionType.TRANSFER -> Unit
             }

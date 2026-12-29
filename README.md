@@ -6,7 +6,7 @@
 
 Your daily money, budget, savings and loans — beautifully simple, in Bangla and English.
 
-## ⬇️ Download / ডাউনলোড
+## Download / ডাউনলোড
 
 **[Download MyReckon.apk (Android)](https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk)**
 

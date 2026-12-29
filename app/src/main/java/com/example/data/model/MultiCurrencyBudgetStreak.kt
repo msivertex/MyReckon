@@ -241,7 +241,7 @@ object MultiCurrencyBudgetStreakCalculator {
         loans: List<LoanEntity> = emptyList()
     ): List<CurrencyBudgetSummary> {
         val expensesByCurrency = monthTransactions
-            .filter { it.type == TransactionType.EXPENSE }
+            .filter { LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, loans) }
             .groupBy { AppCurrency.fromCode(it.currencyCode).code }
 
         return activeCurrencyCodes.map { rawCode ->
@@ -277,7 +277,8 @@ object MultiCurrencyBudgetStreakCalculator {
         prefs: UserPrefs,
         allTransactions: List<TransactionEntity>,
         monthTransactions: List<TransactionEntity>,
-        timeContext: DeviceTimeContext
+        timeContext: DeviceTimeContext,
+        loans: List<LoanEntity> = emptyList()
     ): List<CurrencyStreakSummary> {
         val activeTz = timeContext.timeZone
         val cal = Calendar.getInstance(activeTz).apply { timeInMillis = timeContext.epochMillis }
@@ -296,11 +297,11 @@ object MultiCurrencyBudgetStreakCalculator {
         }.timeInMillis
 
         val allExpensesByCurrency = allTransactions
-            .filter { it.type == TransactionType.EXPENSE }
+            .filter { LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, loans) }
             .groupBy { AppCurrency.fromCode(it.currencyCode).code }
 
         val monthExpensesByCurrency = monthTransactions
-            .filter { it.type == TransactionType.EXPENSE }
+            .filter { LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, loans) }
             .groupBy { AppCurrency.fromCode(it.currencyCode).code }
 
         return activeCurrencyCodes.map { rawCode ->
@@ -428,10 +429,12 @@ object MultiCurrencyBudgetStreakCalculator {
      * (zero cross-currency conversion).
      */
     fun computeCategorySpentByCurrency(
-        monthTransactions: List<TransactionEntity>
+        monthTransactions: List<TransactionEntity>,
+        prefs: UserPrefs = UserPrefs(),
+        loans: List<LoanEntity> = emptyList()
     ): Map<String, Map<ExpenseCategory, Double>> {
         return monthTransactions
-            .filter { it.type == TransactionType.EXPENSE }
+            .filter { LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, loans) }
             .groupBy { AppCurrency.fromCode(it.currencyCode).code }
             .mapValues { (_, curTx) ->
                 curTx.groupBy { it.category }

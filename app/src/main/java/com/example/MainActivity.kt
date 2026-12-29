@@ -964,126 +964,17 @@ fun AmarHisabApp(
 
                     // Interactive Modals & Wizards
                     if (showSmartTxModal) {
-                        val activeEditTx = editingTransaction
-                        SmartTransactionModal(
-                            accounts = uiState.accounts,
-                            initialMode = activeEditTx?.type ?: smartModalInitialMode,
-                            defaultAccountId = uiState.prefs.defaultAccountId,
-                            autoOpenKeypad = uiState.prefs.autoOpenKeypad,
-                            enableSubcategories = uiState.prefs.enableSubcategories,
-                            hapticEnabled = uiState.prefs.hapticFeedbackEnabled,
-                            language = uiState.prefs.language,
+                        SmartTransactionModalHost(
+                            uiState = uiState,
+                            marketSnapshot = marketSyncState.snapshot,
                             strings = strings,
+                            activeEditTx = editingTransaction,
+                            initialMode = smartModalInitialMode,
+                            viewModel = viewModel,
                             onDismiss = {
                                 showSmartTxModal = false
                                 editingTransaction = null
-                            },
-                            onSaveExpenseOrIncome = { title, amount, type, category, subcat, accountId, note, timestamp ->
-                                if (activeEditTx != null) {
-                                    viewModel.updateTransaction(
-                                        transactionId = activeEditTx.id,
-                                        title = title,
-                                        amount = amount,
-                                        type = type,
-                                        category = category,
-                                        accountId = accountId,
-                                        subcategory = subcat,
-                                        note = note,
-                                        timestamp = timestamp
-                                    )
-                                } else {
-                                    viewModel.addTransaction(
-                                        title = title,
-                                        amount = amount,
-                                        type = type,
-                                        category = category,
-                                        accountId = accountId,
-                                        subcategory = subcat,
-                                        note = note,
-                                        timestamp = timestamp
-                                    )
-                                }
-                            },
-                            onExecuteTransfer = { fromId, toId, amount, note, timestamp ->
-                                if (activeEditTx != null) {
-                                    viewModel.updateTransferTransaction(
-                                        transactionId = activeEditTx.id,
-                                        fromAccountId = fromId,
-                                        toAccountId = toId,
-                                        amount = amount,
-                                        note = note,
-                                        timestamp = timestamp
-                                    )
-                                } else {
-                                    viewModel.transferFunds(
-                                        fromAccountId = fromId,
-                                        toAccountId = toId,
-                                        amount = amount,
-                                        note = note,
-                                        timestamp = timestamp
-                                    )
-                                }
-                            },
-                            onExecuteTransferWithRate = { fromId, toId, amount, note, timestamp, customRate ->
-                                if (activeEditTx != null) {
-                                    viewModel.updateTransferTransaction(
-                                        transactionId = activeEditTx.id,
-                                        fromAccountId = fromId,
-                                        toAccountId = toId,
-                                        amount = amount,
-                                        note = note,
-                                        timestamp = timestamp,
-                                        customConversionRate = customRate
-                                    )
-                                } else {
-                                    viewModel.transferFunds(
-                                        fromAccountId = fromId,
-                                        toAccountId = toId,
-                                        amount = amount,
-                                        note = note,
-                                        timestamp = timestamp,
-                                        customConversionRate = customRate
-                                    )
-                                }
-                            },
-                            onExecuteTransferWithAdjustment = { fromId, toId, amount, note, timestamp, customRate, adjPct, fixedAdj ->
-                                if (activeEditTx != null) {
-                                    viewModel.updateTransferTransaction(
-                                        transactionId = activeEditTx.id,
-                                        fromAccountId = fromId,
-                                        toAccountId = toId,
-                                        amount = amount,
-                                        note = note,
-                                        timestamp = timestamp,
-                                        customConversionRate = customRate,
-                                        adjustmentPercent = adjPct,
-                                        fixedAdjustmentAmount = fixedAdj
-                                    )
-                                } else {
-                                    viewModel.transferFunds(
-                                        fromAccountId = fromId,
-                                        toAccountId = toId,
-                                        amount = amount,
-                                        note = note,
-                                        timestamp = timestamp,
-                                        customConversionRate = customRate,
-                                        adjustmentPercent = adjPct,
-                                        fixedAdjustmentAmount = fixedAdj
-                                    )
-                                }
-                            },
-                            userCountryCode = uiState.prefs.userCountryCode,
-                            defaultCurrencyCode = uiState.prefs.mainCurrencyCode,
-                            marketSnapshot = marketSyncState.snapshot,
-                            managedCategoryOverrides = uiState.prefs.managedCategoryOverrides,
-                            deletedCategoryIds = uiState.prefs.deletedCategoryIds,
-                            categoryOrderExpense = uiState.prefs.categoryOrderExpense,
-                            categoryOrderIncome = uiState.prefs.categoryOrderIncome,
-                            categoryOrderTransfer = uiState.prefs.categoryOrderTransfer,
-                            categorySortMode = uiState.prefs.categorySortMode,
-                            transactions = uiState.transactions,
-                            onAddCustomCategory = { item -> viewModel.upsertManagedCategory(item) },
-                            editingTransaction = activeEditTx
+                            }
                         )
                     }
 
@@ -1731,4 +1622,167 @@ private tailrec fun Context.findHostActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findHostActivity()
     else -> null
+}
+
+@Composable
+private fun SmartTransactionModalHost(
+    uiState: com.example.ui.viewmodel.MainUiState,
+    marketSnapshot: com.example.data.market.MarketSnapshot,
+    strings: com.example.localization.AppStrings,
+    activeEditTx: com.example.data.local.TransactionEntity?,
+    initialMode: TransactionType,
+    viewModel: MainViewModel,
+    onDismiss: () -> Unit
+) {
+    SmartTransactionModal(
+        accounts = uiState.accounts,
+        initialMode = activeEditTx?.type ?: initialMode,
+        defaultAccountId = uiState.prefs.defaultAccountId,
+        autoOpenKeypad = uiState.prefs.autoOpenKeypad,
+        enableSubcategories = uiState.prefs.enableSubcategories,
+        hapticEnabled = uiState.prefs.hapticFeedbackEnabled,
+        language = uiState.prefs.language,
+        strings = strings,
+        onDismiss = onDismiss,
+        onSaveExpenseOrIncome = { title, amount, type, category, subcat, accountId, note, timestamp ->
+            if (activeEditTx != null) {
+                viewModel.updateTransaction(
+                    transactionId = activeEditTx.id,
+                    title = title,
+                    amount = amount,
+                    type = type,
+                    category = category,
+                    accountId = accountId,
+                    subcategory = subcat,
+                    note = note,
+                    timestamp = timestamp
+                )
+            } else {
+                viewModel.addTransaction(
+                    title = title,
+                    amount = amount,
+                    type = type,
+                    category = category,
+                    accountId = accountId,
+                    subcategory = subcat,
+                    note = note,
+                    timestamp = timestamp
+                )
+            }
+        },
+        onExecuteTransfer = { fromId, toId, amount, note, timestamp ->
+            if (activeEditTx != null) {
+                viewModel.updateTransferTransaction(
+                    transactionId = activeEditTx.id,
+                    fromAccountId = fromId,
+                    toAccountId = toId,
+                    amount = amount,
+                    note = note,
+                    timestamp = timestamp
+                )
+            } else {
+                viewModel.transferFunds(
+                    fromAccountId = fromId,
+                    toAccountId = toId,
+                    amount = amount,
+                    note = note,
+                    timestamp = timestamp
+                )
+            }
+        },
+        onExecuteTransferWithRate = { fromId, toId, amount, note, timestamp, customRate ->
+            if (activeEditTx != null) {
+                viewModel.updateTransferTransaction(
+                    transactionId = activeEditTx.id,
+                    fromAccountId = fromId,
+                    toAccountId = toId,
+                    amount = amount,
+                    note = note,
+                    timestamp = timestamp,
+                    customConversionRate = customRate
+                )
+            } else {
+                viewModel.transferFunds(
+                    fromAccountId = fromId,
+                    toAccountId = toId,
+                    amount = amount,
+                    note = note,
+                    timestamp = timestamp,
+                    customConversionRate = customRate
+                )
+            }
+        },
+        onExecuteTransferWithAdjustment = { fromId, toId, amount, note, timestamp, customRate, adjPct, fixedAdj ->
+            if (activeEditTx != null) {
+                viewModel.updateTransferTransaction(
+                    transactionId = activeEditTx.id,
+                    fromAccountId = fromId,
+                    toAccountId = toId,
+                    amount = amount,
+                    note = note,
+                    timestamp = timestamp,
+                    customConversionRate = customRate,
+                    adjustmentPercent = adjPct,
+                    fixedAdjustmentAmount = fixedAdj
+                )
+            } else {
+                viewModel.transferFunds(
+                    fromAccountId = fromId,
+                    toAccountId = toId,
+                    amount = amount,
+                    note = note,
+                    timestamp = timestamp,
+                    customConversionRate = customRate,
+                    adjustmentPercent = adjPct,
+                    fixedAdjustmentAmount = fixedAdj
+                )
+            }
+        },
+        userCountryCode = uiState.prefs.userCountryCode,
+        defaultCurrencyCode = uiState.prefs.mainCurrencyCode,
+        marketSnapshot = marketSnapshot,
+        managedCategoryOverrides = uiState.prefs.managedCategoryOverrides,
+        deletedCategoryIds = uiState.prefs.deletedCategoryIds,
+        categoryOrderExpense = uiState.prefs.categoryOrderExpense,
+        categoryOrderIncome = uiState.prefs.categoryOrderIncome,
+        categoryOrderTransfer = uiState.prefs.categoryOrderTransfer,
+        categorySortMode = uiState.prefs.categorySortMode,
+        transactions = uiState.transactions,
+        onAddCustomCategory = { item -> viewModel.upsertManagedCategory(item) },
+        editingTransaction = activeEditTx,
+        onCreateLoanInstallmentPlan = { req ->
+            viewModel.createLoanInstallmentPlan(
+                lenderName = req.lenderName,
+                amountReceived = req.amountReceived,
+                totalPayable = req.totalPayable,
+                monthlyInstallment = req.monthlyInstallment,
+                totalInstallments = req.totalInstallments,
+                dueDateMillis = req.dueDateMillis,
+                receivingWalletId = req.receivingWalletId,
+                directToSeller = req.directToSeller,
+                currencyCode = req.currencyCode,
+                loanSubcategoryKey = req.loanSubcategoryKey,
+                expenseSubcategoryKey = req.expenseSubcategoryKey,
+                userNote = req.userNote,
+                timestamp = req.timestamp
+            )
+        },
+        onExecuteRemittanceTransfer = { req ->
+            viewModel.executeRemittanceTransfer(
+                fromAccountId = req.fromAccountId,
+                toAccountId = req.toAccountId,
+                principalAmount = req.principalAmount,
+                conversionRate = req.conversionRate,
+                destCurrencyCode = req.destCurrencyCode,
+                channel = req.channel,
+                subcategoryKey = req.subcategoryKey,
+                subcategoryLabel = req.subcategoryLabel,
+                transferFeeSourceCurrency = req.transferFeeSourceCurrency,
+                incentiveActuallyReceived = req.incentiveActuallyReceived,
+                manualOverride = req.manualOverride,
+                note = req.note,
+                timestamp = req.timestamp
+            )
+        }
+    )
 }

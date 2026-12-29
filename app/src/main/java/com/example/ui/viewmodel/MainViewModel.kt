@@ -563,6 +563,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .onFailure { Log.w(TAG, "System clock monitor failed to start", it) }
         runCatching { AmarHisabNotificationManager.ensureChannels(application) }
             .onFailure { Log.w(TAG, "Notification channels init skipped", it) }
+        // Upgrade legacy default categories & historical transaction tags idempotently on launch
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                com.example.data.model.CategorySystemMigrator.migrateDatabaseAndPrefs(
+                    db = db,
+                    prefsRepo = prefsRepo
+                )
+            }.onFailure { Log.w(TAG, "Category catalog migration skipped", it) }
+        }
         // Preserve & upgrade any stored low-res Google photoURL (=s96-c -> =s400-c) on launch
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
@@ -2851,9 +2860,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val currentMonth = cal.get(Calendar.MONTH)
             val currentYear = cal.get(Calendar.YEAR)
 
+            val categoryBudgets = db.categoryBudgetDao().getAllCategoryBudgetsOnce()
+            val loans = db.loanDao().getAllLoansOnce()
+
             val spentThisMonth = transactions
                 .filter { tx ->
-                    if (tx.type != TransactionType.EXPENSE) return@filter false
+                    if (!com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(tx, prefs, loans)) {
+                        return@filter false
+                    }
                     val txCal = Calendar.getInstance(activeTz).apply { timeInMillis = tx.timestamp }
                     txCal.get(Calendar.MONTH) == currentMonth && txCal.get(Calendar.YEAR) == currentYear
                 }
@@ -2871,11 +2885,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val tomorrowStart = todayStartCal.timeInMillis
 
             val todaySpend = transactions
-                .filter { it.type == TransactionType.EXPENSE && it.timestamp in todayStart until tomorrowStart }
+                .filter {
+                    com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, loans) &&
+                        it.timestamp in todayStart until tomorrowStart
+                }
                 .sumOf { snapshot.convertCurrencyCode(it.amount, it.currencyCode, mainCur) }
-
-            val categoryBudgets = db.categoryBudgetDao().getAllCategoryBudgetsOnce()
-            val loans = db.loanDao().getAllLoansOnce()
             val triggered = AmarHisabNotificationManager.evaluateAndTriggerImmediateThresholdAlerts(
                 context = getApplication(),
                 prefs = prefs,
@@ -3132,10 +3146,136 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             1.0
         }
+        val isInstallmentPlan = com.example.data.model.LoanInstallmentPlanCodec.isInstallmentPlan(loan)
         val settled = repository.settleLoan(loan, amount, walletId, conversionRate = rate)
         if (!settled) return@launch
         scheduleCentralFirestoreSync()
-        evaluateWalletAndGoalAlerts(previousBalancesByAccountId = previousBalances)
+        if (isInstallmentPlan) {
+            evaluateImmediateThresholdAlerts(previousBalancesByAccountId = previousBalances)
+        } else {
+            evaluateWalletAndGoalAlerts(previousBalancesByAccountId = previousBalances)
+        }
+    }
+
+    fun createLoanInstallmentPlan(
+        lenderName: String,
+        amountReceived: Double,
+        totalPayable: Double,
+        monthlyInstallment: Double,
+        totalInstallments: Int,
+        dueDateMillis: Long?,
+        receivingWalletId: Long?,
+        directToSeller: Boolean,
+        currencyCode: String,
+        loanSubcategoryKey: String = "bank_loan",
+        expenseSubcategoryKey: String = com.example.data.model.LoanInstallmentPlanCodec.defaultExpenseSubcategoryKeyForLoanSub(loanSubcategoryKey),
+        userNote: String = "",
+        timestamp: Long = System.currentTimeMillis()
+    ) = viewModelScope.launch {
+        val loanId = repository.createLoanInstallmentPlan(
+            lenderName = lenderName,
+            amountReceived = amountReceived,
+            totalPayable = totalPayable,
+            monthlyInstallment = monthlyInstallment,
+            totalInstallments = totalInstallments,
+            dueDateMillis = dueDateMillis,
+            receivingWalletId = receivingWalletId,
+            directToSeller = directToSeller,
+            currencyCode = currencyCode,
+            loanSubcategoryKey = loanSubcategoryKey,
+            expenseSubcategoryKey = expenseSubcategoryKey,
+            userNote = userNote,
+            timestamp = timestamp
+        ) ?: return@launch
+        if (loanId > 0L) {
+            scheduleCentralFirestoreSync()
+            if (lenderName.isNotBlank()) {
+                scheduleBackgroundManualTextTranslations(listOf(lenderName), uiState.value.prefs.language)
+            }
+            evaluateWalletAndGoalAlerts()
+        }
+    }
+
+    fun payLoanInstallment(
+        loan: LoanEntity,
+        paymentAmountLoanCurrency: Double,
+        walletId: Long?,
+        expenseSubcategoryKeyOverride: String? = null,
+        userNote: String = "",
+        timestamp: Long = System.currentTimeMillis()
+    ) = viewModelScope.launch {
+        val previousBalances = db.accountDao().getAllAccountsOnce().associate { it.id to it.balance }
+        val targetAcc = walletId?.let { id -> uiState.value.accounts.firstOrNull { it.id == id } }
+        val rate = if (targetAcc != null && !targetAcc.currencyCode.equals(loan.currencyCode, ignoreCase = true)) {
+            marketSyncState.value.snapshot.convertCurrencyCode(1.0, loan.currencyCode, targetAcc.currencyCode)
+        } else {
+            1.0
+        }
+        val paid = repository.payLoanInstallment(
+            loan = loan,
+            paymentAmountLoanCurrency = paymentAmountLoanCurrency,
+            walletId = walletId,
+            conversionRate = rate,
+            timestamp = timestamp,
+            expenseSubcategoryKeyOverride = expenseSubcategoryKeyOverride,
+            userNote = userNote
+        )
+        if (!paid) return@launch
+        scheduleCentralFirestoreSync()
+        evaluateImmediateThresholdAlerts(previousBalancesByAccountId = previousBalances)
+    }
+
+    fun executeRemittanceTransfer(
+        fromAccountId: Long,
+        toAccountId: Long?,
+        principalAmount: Double,
+        conversionRate: Double?,
+        destCurrencyCode: String,
+        channel: com.example.data.model.RemittanceChannel = com.example.data.model.RemittanceChannel.BANK_TRANSFER,
+        subcategoryKey: String = com.example.data.model.RemittanceIncentiveEngine.OWN_ACCOUNT_SUBCAT_KEY,
+        subcategoryLabel: String = "Own Account",
+        transferFeeSourceCurrency: Double = 0.0,
+        incentiveActuallyReceived: Boolean = true,
+        destinationCountryCode: String? = null,
+        customRule: com.example.data.model.RemittanceIncentiveRule? = null,
+        manualOverride: com.example.data.model.RemittanceManualOverride? = null,
+        note: String = "",
+        timestamp: Long = System.currentTimeMillis()
+    ) = viewModelScope.launch {
+        val previousBalances = db.accountDao().getAllAccountsOnce().associate { it.id to it.balance }
+        val fromAcc = uiState.value.accounts.firstOrNull { it.id == fromAccountId } ?: return@launch
+        val toAcc = toAccountId?.let { id -> uiState.value.accounts.firstOrNull { it.id == id } }
+        val resolvedDestCode = toAcc?.currencyCode ?: destCurrencyCode
+        val snapshot = marketSyncState.value.snapshot
+        val resolvedRate = when {
+            fromAcc.currencyCode.equals(resolvedDestCode, ignoreCase = true) -> 1.0
+            conversionRate != null && conversionRate > 0.0 && conversionRate.isFinite() -> conversionRate
+            else -> snapshot.convertCurrencyCode(1.0, fromAcc.currencyCode, resolvedDestCode)
+        }
+        val result = repository.executeRemittanceTransfer(
+            fromAccountId = fromAccountId,
+            toAccountId = toAccountId,
+            principalAmount = principalAmount,
+            conversionRate = resolvedRate,
+            destCurrencyCode = resolvedDestCode,
+            channel = channel,
+            subcategoryKey = subcategoryKey,
+            subcategoryLabel = subcategoryLabel,
+            transferFeeSourceCurrency = transferFeeSourceCurrency,
+            incentiveActuallyReceived = incentiveActuallyReceived,
+            destinationCountryCode = destinationCountryCode,
+            customRule = customRule,
+            manualOverride = manualOverride,
+            note = note,
+            timestamp = timestamp,
+            marketSnapshot = snapshot
+        ) ?: return@launch
+        scheduleCentralFirestoreSync()
+        if (result.transferFeeSourceCurrency > 0.0) {
+            evaluateImmediateThresholdAlerts(previousBalancesByAccountId = previousBalances)
+        } else {
+            evaluateWalletAndGoalAlerts(previousBalancesByAccountId = previousBalances)
+        }
     }
 
     fun deleteLoan(loanId: Long) = viewModelScope.launch {
@@ -4264,11 +4404,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val txCal = Calendar.getInstance(activeTz).apply { timeInMillis = tx.timestamp }
             txCal.get(Calendar.MONTH) == currentMonth && txCal.get(Calendar.YEAR) == currentYear
         }
-        val spentThisMonth = monthTx
-            .filter { it.type == TransactionType.EXPENSE }
+        val monthOrdinaryExpenses = monthTx.filter {
+            com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, dbData.loans)
+        }
+        val monthOrdinaryIncomes = monthTx.filter {
+            com.example.data.model.LoanCategoryCodec.countsAsOrdinaryIncome(it, prefs, dbData.loans)
+        }
+        val spentThisMonth = monthOrdinaryExpenses
             .sumOf { toMainCurrency(it.amount, it.currencyCode) }
-        val incomeThisMonth = monthTx
-            .filter { it.type == TransactionType.INCOME }
+        val incomeThisMonth = monthOrdinaryIncomes
             .sumOf { toMainCurrency(it.amount, it.currencyCode) }
         val dailyAverage = if (spentThisMonth > 0) spentThisMonth / currentDay else 0.0
 
@@ -4282,8 +4426,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             add(Calendar.DAY_OF_MONTH, 1)
         }.timeInMillis
 
-        val todaySpend = transactions
-            .filter { it.type == TransactionType.EXPENSE && it.timestamp in todayStart until tomorrowStart }
+        val allOrdinaryExpenses = transactions.filter {
+            com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, dbData.loans)
+        }
+        val todaySpend = allOrdinaryExpenses
+            .filter { it.timestamp in todayStart until tomorrowStart }
             .sumOf { toMainCurrency(it.amount, it.currencyCode) }
 
         var streak = 0
@@ -4300,20 +4447,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val nextDayStart = (dayStartCal.clone() as Calendar).apply {
                     add(Calendar.DAY_OF_MONTH, 1)
                 }.timeInMillis
-                val daySpent = transactions
-                    .filter { it.type == TransactionType.EXPENSE && it.timestamp in dayStart until nextDayStart }
+                val daySpent = allOrdinaryExpenses
+                    .filter { it.timestamp in dayStart until nextDayStart }
                     .sumOf { toMainCurrency(it.amount, it.currencyCode) }
                 if (daySpent <= dayCap) streak++ else break
             }
         }
 
-        val catSpentMap = monthTx
-            .filter { it.type == TransactionType.EXPENSE }
+        val catSpentMap = monthOrdinaryExpenses
             .groupBy { it.category }
             .mapValues { (_, list) -> list.sumOf { toMainCurrency(it.amount, it.currencyCode) } }
 
         val topCategories = com.example.data.model.LoanCategoryCodec.aggregateCategorySpend(
-            transactions = monthTx.filter { it.type == TransactionType.EXPENSE },
+            transactions = monthOrdinaryExpenses,
             prefs = prefs,
             loans = dbData.loans,
             totalBase = spentThisMonth,
@@ -4345,7 +4491,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             prefs = prefs,
             allTransactions = transactions,
             monthTransactions = monthTx,
-            timeContext = timeContext
+            timeContext = timeContext,
+            loans = dbData.loans
         )
         val currencyNetWorthSummaries = MultiCurrencyBudgetStreakCalculator.computeNetWorthSummaries(
             activeCurrencyCodes = activeCurrencyCodes,
@@ -4353,7 +4500,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             loans = dbData.loans
         )
         val categorySpentByCurrency = MultiCurrencyBudgetStreakCalculator.computeCategorySpentByCurrency(
-            monthTransactions = monthTx
+            monthTransactions = monthTx,
+            prefs = prefs,
+            loans = dbData.loans
         )
 
         val analytics = computeAnalytics(
@@ -4502,10 +4651,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fun toMain(tx: TransactionEntity): Double =
             marketSnapshot.convertCurrencyCode(tx.amount, tx.currencyCode, mainCurrencyCode)
 
-        val totalIncome = periodTx.filter { it.type == TransactionType.INCOME }.sumOf { toMain(it) }
-        val totalExpense = periodTx.filter { it.type == TransactionType.EXPENSE }.sumOf { toMain(it) }
-        val prevIncome = prevPeriodTx.filter { it.type == TransactionType.INCOME }.sumOf { toMain(it) }
-        val prevExpense = prevPeriodTx.filter { it.type == TransactionType.EXPENSE }.sumOf { toMain(it) }
+        val periodOrdinaryIncomes = periodTx.filter {
+            com.example.data.model.LoanCategoryCodec.countsAsOrdinaryIncome(it, prefs, loans)
+        }
+        val periodOrdinaryExpenses = periodTx.filter {
+            com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, loans)
+        }
+        val prevOrdinaryIncomes = prevPeriodTx.filter {
+            com.example.data.model.LoanCategoryCodec.countsAsOrdinaryIncome(it, prefs, loans)
+        }
+        val prevOrdinaryExpenses = prevPeriodTx.filter {
+            com.example.data.model.LoanCategoryCodec.countsAsOrdinaryExpense(it, prefs, loans)
+        }
+
+        val totalIncome = periodOrdinaryIncomes.sumOf { toMain(it) }
+        val totalExpense = periodOrdinaryExpenses.sumOf { toMain(it) }
+        val prevIncome = prevOrdinaryIncomes.sumOf { toMain(it) }
+        val prevExpense = prevOrdinaryExpenses.sumOf { toMain(it) }
         val expenseChangePercent = if (prevExpense > 0.0) {
             (((totalExpense - prevExpense) / prevExpense) * 100.0).toInt()
         } else {
@@ -4518,7 +4680,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val breakdown = com.example.data.model.LoanCategoryCodec.aggregateCategorySpend(
-            transactions = periodTx.filter { it.type == TransactionType.EXPENSE },
+            transactions = periodOrdinaryExpenses,
             prefs = prefs,
             loans = loans,
             totalBase = totalExpense,
@@ -4526,7 +4688,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         val incomeBreakdown = com.example.data.model.LoanCategoryCodec.aggregateCategorySpend(
-            transactions = periodTx.filter { it.type == TransactionType.INCOME },
+            transactions = periodOrdinaryIncomes,
             prefs = prefs,
             loans = loans,
             totalBase = totalIncome,
@@ -4535,8 +4697,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         // Build trend buckets (up to 10 buckets or daily buckets for week/month) in active local timezone
         val dayFormat = SimpleDateFormat("dd", Locale.getDefault()).apply { timeZone = activeTz }
-        val expenseByDayKey = periodTx
-            .filter { it.type == TransactionType.EXPENSE }
+        val expenseByDayKey = periodOrdinaryExpenses
             .groupBy { dayFormat.format(it.timestamp) }
             .mapValues { (_, list) -> list.sumOf { toMain(it) } }
 
@@ -4545,8 +4706,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val labels = listOf("Morning", "Noon", "Evening", "Night")
             val hourSlices = listOf(0..11, 12..15, 16..19, 20..23)
             hourSlices.forEachIndexed { i, range ->
-                val amt = periodTx.filter { tx ->
-                    if (tx.type != TransactionType.EXPENSE) return@filter false
+                val amt = periodOrdinaryExpenses.filter { tx ->
                     val c = Calendar.getInstance(activeTz).apply { timeInMillis = tx.timestamp }
                     c.get(Calendar.HOUR_OF_DAY) in range
                 }.sumOf { toMain(it) }

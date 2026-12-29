@@ -726,6 +726,6 @@ class ReceiptReferenceAndTimestampRobolectricTest {
         assertEquals("OWS100139031117", parsedBank.referenceId)
         assertEquals("REF", parsedBank.referenceType)
         assertTrue(parsedBank.narrationPurpose.contains("Eid Gift", ignoreCase = true))
-        assertEquals("exp_charity_gifts", parsedBank.managedCategoryId)
+        assertEquals("exp_gifts", parsedBank.managedCategoryId)
     }
 }

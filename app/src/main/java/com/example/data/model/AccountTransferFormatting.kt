@@ -1350,7 +1350,7 @@ object TransferNoteCodec {
         adjustmentPercent: Double = 0.0,
         fixedAdjustmentAmount: Double = 0.0
     ): String {
-        val cleanUserNote = stripEncodedSegment(userNote)
+        val cleanUserNote = stripRateSegmentOnly(userNote)
         val src = AppCurrency.fromCode(sourceCurrencyCode).code
         val dst = AppCurrency.fromCode(destCurrencyCode).code
         val hasPct = adjustmentPercent.isFinite() && kotlin.math.abs(adjustmentPercent) >= 0.0001
@@ -1386,13 +1386,17 @@ object TransferNoteCodec {
         }
     }
 
-    fun stripEncodedSegment(note: String): String {
+    private fun stripRateSegmentOnly(note: String): String {
         val trimmed = note.trim()
         if (trimmed.isBlank()) return ""
         val match = recordedRateRegex.find(trimmed) ?: return trimmed
         val before = trimmed.substring(0, match.range.first).trim().trimEnd('•', '|', '-', ' ')
         val after = trimmed.substring(match.range.last + 1).trim().trimStart('•', '|', '-', ' ')
         return listOf(before, after).filter { it.isNotBlank() }.joinToString(" • ")
+    }
+
+    fun stripEncodedSegment(note: String): String {
+        return LoanCategoryCodec.stripAllMetadataTags(stripRateSegmentOnly(note))
     }
 
     fun parse(
@@ -1457,7 +1461,7 @@ object TransferNoteCodec {
             else -> srcCode
         }
         val isCross = !srcCode.equals(inferredDst, ignoreCase = true)
-        val cleanUserNote = if (legacyMatch != null) "" else rawNote
+        val cleanUserNote = if (legacyMatch != null) "" else LoanCategoryCodec.stripAllMetadataTags(rawNote)
 
         if (!isCross) {
             return ParsedTransferDetail(

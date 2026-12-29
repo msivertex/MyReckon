@@ -149,6 +149,12 @@ fun CategoriesManagementSubPage(
     var selectedTab by remember { mutableStateOf(TransactionType.EXPENSE) }
     var statusNotice by remember { mutableStateOf<String?>(null) }
 
+    val allMergedCategories = remember(prefs.managedCategoryOverrides, prefs.deletedCategoryIds) {
+        BuiltInCategoriesCatalog.mergedFor(TransactionType.EXPENSE, prefs.managedCategoryOverrides, prefs.deletedCategoryIds) +
+            BuiltInCategoriesCatalog.mergedFor(TransactionType.INCOME, prefs.managedCategoryOverrides, prefs.deletedCategoryIds) +
+            BuiltInCategoriesCatalog.mergedFor(TransactionType.TRANSFER, prefs.managedCategoryOverrides, prefs.deletedCategoryIds)
+    }
+
     LaunchedEffect(statusNotice) {
         if (statusNotice != null) {
             delay(2800)
@@ -168,6 +174,7 @@ fun CategoriesManagementSubPage(
                     defaultType = target.defaultType,
                     language = prefs.language,
                     strings = strings,
+                    existingCategoriesForValidation = allMergedCategories,
                     onSave = { created ->
                         onUpsertCategory(created)
                         selectedTab = created.type
@@ -184,6 +191,7 @@ fun CategoriesManagementSubPage(
                     defaultType = target.item.type,
                     language = prefs.language,
                     strings = strings,
+                    existingCategoriesForValidation = allMergedCategories,
                     onSave = { updated ->
                         onUpsertCategory(updated)
                         selectedTab = updated.type

@@ -457,6 +457,13 @@ fun LoanCurrencyEntryCard(
                     modifier = Modifier.testTag("loan_card_amount_${loan.id}")
                 )
 
+                val installmentPlan = remember(loan.note) {
+                    com.example.data.model.LoanInstallmentPlanCodec.parse(loan.note)
+                }
+                val cleanDisplayNote = remember(loan.note) {
+                    com.example.data.model.LoanInstallmentPlanCodec.stripAllTags(loan.note)
+                }
+
                 if (loan.paidAmount > 0.001 && !loan.isSettled) {
                     Text(
                         text = if (isBn) {
@@ -469,9 +476,44 @@ fun LoanCurrencyEntryCard(
                     )
                 }
 
-                if (loan.note.isNotBlank()) {
+                if (installmentPlan != null) {
+                    val monthlyFmt = formatLoanCurrencyAmount(installmentPlan.monthlyInstallment, loanCurrency.code, language)
+                    val receivedFmt = formatLoanCurrencyAmount(installmentPlan.amountReceived, loanCurrency.code, language)
+                    val summaryLine = if (isBn) {
+                        "মাসিক কিস্তি: $monthlyFmt • বাকি ${installmentPlan.remainingInstallments}/${installmentPlan.totalInstallments} কিস্তি"
+                    } else {
+                        "Monthly: $monthlyFmt • ${installmentPlan.remainingInstallments}/${installmentPlan.totalInstallments} left"
+                    }
+                    val originLine = if (installmentPlan.directToSeller) {
+                        if (isBn) "গৃহীত: $receivedFmt • সরাসরি বিক্রেতাকে" else "Received: $receivedFmt • Direct to Seller"
+                    } else {
+                        if (isBn) "গৃহীত: $receivedFmt" else "Received: $receivedFmt"
+                    }
+                    Column(
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .testTag("loan_card_installment_summary_${loan.id}"),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            text = summaryLine,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = originLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = crystal.mutedText
+                        )
+                    }
+                }
+
+                if (cleanDisplayNote.isNotBlank()) {
                     Text(
-                        text = loan.note,
+                        text = cleanDisplayNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = crystal.mutedText,
                         maxLines = 2,
@@ -529,6 +571,7 @@ fun LoanCurrencyEntryCard(
                 )
             }
         } else {
+            val isPlanLoan = com.example.data.model.LoanInstallmentPlanCodec.isInstallmentPlan(loan)
             FilledTonalButton(
                 onClick = {
                     haptics.trigger(HapticStyle.LIGHT_TAP)
@@ -540,7 +583,13 @@ fun LoanCurrencyEntryCard(
                     .heightIn(min = 48.dp)
                     .testTag("loan_settle_button_${loan.id}")
             ) {
-                Text(strings.settleLoan)
+                Text(
+                    if (isPlanLoan) {
+                        if (isBn) "কিস্তি পরিশোধ করুন" else "Pay Installment"
+                    } else {
+                        strings.settleLoan
+                    }
+                )
             }
         }
     }
@@ -609,9 +658,12 @@ fun LoanEntryActionDialog(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (loan.note.isNotBlank()) {
+                val cleanActionNote = remember(loan.note) {
+                    com.example.data.model.LoanInstallmentPlanCodec.stripAllTags(loan.note)
+                }
+                if (cleanActionNote.isNotBlank()) {
                     Text(
-                        text = loan.note,
+                        text = cleanActionNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = crystal.mutedText,
                         maxLines = 2,
@@ -769,11 +821,16 @@ fun LoanEditorDialog(
         )
     }
 
+    val existingInstallmentPlan = remember(existingLoan) {
+        existingLoan?.let { com.example.data.model.LoanInstallmentPlanCodec.parse(it.note) }
+    }
     var person by remember(existingLoan) { mutableStateOf(existingLoan?.personName ?: "") }
     var amountText by remember(existingLoan) {
         mutableStateOf(existingLoan?.let { formatEditableLoanDecimal(it.totalAmount) } ?: "")
     }
-    var note by remember(existingLoan) { mutableStateOf(existingLoan?.note ?: "") }
+    var note by remember(existingLoan) {
+        mutableStateOf(existingLoan?.let { com.example.data.model.LoanInstallmentPlanCodec.stripAllTags(it.note) } ?: "")
+    }
     var type by remember(existingLoan, initialType) { mutableStateOf(existingLoan?.loanType ?: initialType) }
     var dueMillis by remember(existingLoan) { mutableStateOf(existingLoan?.dueDateMillis) }
     var selectedCurrency by remember(existingLoan, smartDefaultCode) {
@@ -1002,12 +1059,20 @@ fun LoanEditorDialog(
                 onClick = {
                     if (person.isNotBlank() && amt > 0.0) {
                         if (existingLoan != null) {
+                            val preservedNote = if (existingInstallmentPlan != null) {
+                                com.example.data.model.LoanInstallmentPlanCodec.encode(
+                                    userNote = note.trim(),
+                                    plan = existingInstallmentPlan.copy(totalPayable = amt)
+                                )
+                            } else {
+                                note.trim()
+                            }
                             onSaveEdit(
                                 existingLoan.copy(
                                     personName = person.trim(),
                                     loanType = type,
                                     totalAmount = amt,
-                                    note = note.trim(),
+                                    note = preservedNote,
                                     dueDateMillis = dueMillis,
                                     currencyCode = selectedCurrency.code
                                 )
@@ -1047,9 +1112,17 @@ fun LoanSettlementDialog(
     val crystal = LocalCrystalColors.current
     val isBn = language == AppLanguage.BN
     val loanCurrency = AppCurrency.fromCode(loan.currencyCode)
+    val installmentPlan = remember(loan.note) {
+        com.example.data.model.LoanInstallmentPlanCodec.parse(loan.note)
+    }
+    val suggestedInstallmentAmount = remember(loan, installmentPlan) {
+        installmentPlan?.nextSuggestedPayment(loan.remainingAmount)
+            ?.takeIf { it > 0.005 }
+            ?: loan.remainingAmount
+    }
 
     var settleText by remember(loan) {
-        mutableStateOf(formatEditableLoanDecimal(loan.remainingAmount))
+        mutableStateOf(formatEditableLoanDecimal(suggestedInstallmentAmount))
     }
 
     // Prefer a wallet matching the loan's exact currency; otherwise allow settling without a wallet or picking any wallet
@@ -1151,6 +1224,51 @@ fun LoanSettlementDialog(
                         .testTag("loan_settle_amount_input")
                 )
 
+                if (installmentPlan != null) {
+                    val expSubLabel = com.example.data.model.LoanInstallmentPlanCodec.resolveExpenseSubcategoryLabel(
+                        expenseSubcategoryKey = installmentPlan.expenseSubcategoryKey,
+                        language = language
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (crystal.isDark) 0.16f else 0.08f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("loan_settle_installment_notice")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = if (isBn) {
+                                    "বাকি কিস্তি: ${installmentPlan.remainingInstallments}/${installmentPlan.totalInstallments} • মাসিক: ${
+                                        formatLoanCurrencyAmount(installmentPlan.monthlyInstallment, loanCurrency.code, language)
+                                    }"
+                                } else {
+                                    "Remaining: ${installmentPlan.remainingInstallments}/${installmentPlan.totalInstallments} installments • Monthly: ${
+                                        formatLoanCurrencyAmount(installmentPlan.monthlyInstallment, loanCurrency.code, language)
+                                    }"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = if (isBn) {
+                                    "সম্পূর্ণ কিস্তি (আসল+সুদ একসাথে) এই মাসের খরচ > ঋণ ও কিস্তি ($expSubLabel) হিসেবে যুক্ত হবে।"
+                                } else {
+                                    "Full installment counts as this month's expense under Expense > Loan & Installments ($expSubLabel)."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
                 // Quick partial / full settlement shortcuts
                 Row(
                     modifier = Modifier
@@ -1158,6 +1276,14 @@ fun LoanSettlementDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (installmentPlan != null) {
+                        FilterChip(
+                            selected = abs(amountVal - suggestedInstallmentAmount) < 0.005,
+                            onClick = { settleText = formatEditableLoanDecimal(suggestedInstallmentAmount) },
+                            label = { Text(if (isBn) "১ কিস্তি" else "1 Installment") },
+                            modifier = Modifier.testTag("loan_settle_one_installment_chip")
+                        )
+                    }
                     FilterChip(
                         selected = false,
                         onClick = { settleText = formatEditableLoanDecimal(loan.remainingAmount * 0.25) },
@@ -1175,6 +1301,19 @@ fun LoanSettlementDialog(
                         onClick = { settleText = formatEditableLoanDecimal(loan.remainingAmount) },
                         label = { Text(if (isBn) "১০০% (সম্পূর্ণ)" else "100% (Full)") },
                         modifier = Modifier.testTag("loan_settle_full_chip")
+                    )
+                }
+
+                if (amountVal > loan.remainingAmount + 0.005) {
+                    Text(
+                        text = if (isBn) {
+                            "অতিরিক্ত পরিমাণ বাকি পাওনা (${formatLoanCurrencyAmount(loan.remainingAmount, loanCurrency.code, language)}) পর্যন্ত সীমাবদ্ধ থাকবে।"
+                        } else {
+                            "Overpayment will be capped at the remaining payable (${formatLoanCurrencyAmount(loan.remainingAmount, loanCurrency.code, language)})."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = crystal.warningAmber,
+                        modifier = Modifier.testTag("loan_settle_overpayment_cap_notice")
                     )
                 }
 

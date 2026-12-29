@@ -85,6 +85,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -101,7 +102,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -195,8 +198,28 @@ fun ReceiptScanSheet(
     var cameraNotice by remember { mutableStateOf<String?>(null) }
     var isManualFallbackOpen by remember { mutableStateOf(false) }
 
+    val sessionUpsertedCategories = remember { mutableStateMapOf<String, ManagedCategoryItem>() }
+    var sessionCategoryRevision by remember { mutableIntStateOf(0) }
+    val effectiveCategoryOverrides = remember(managedCategoryOverrides, sessionCategoryRevision) {
+        if (sessionUpsertedCategories.isEmpty()) {
+            managedCategoryOverrides
+        } else {
+            val merged = linkedMapOf<String, ManagedCategoryItem>()
+            managedCategoryOverrides.forEach { merged[it.id] = it }
+            sessionUpsertedCategories.values.forEach { merged[it.id] = it }
+            merged.values.toList()
+        }
+    }
+    val handleUpsertCategory: ((ManagedCategoryItem) -> Unit)? = onAddCustomCategory?.let { persistCallback ->
+        { upserted ->
+            sessionUpsertedCategories[upserted.id] = upserted
+            sessionCategoryRevision++
+            persistCallback(upserted)
+        }
+    }
+
     val mergedExpenseCategories = remember(
-        managedCategoryOverrides,
+        effectiveCategoryOverrides,
         deletedCategoryIds,
         categoryOrderExpense,
         categorySortMode,
@@ -204,7 +227,7 @@ fun ReceiptScanSheet(
     ) {
         BuiltInCategoriesCatalog.orderedMergedFor(
             type = TransactionType.EXPENSE,
-            overrides = managedCategoryOverrides,
+            overrides = effectiveCategoryOverrides,
             deletedIds = deletedCategoryIds,
             savedOrder = categoryOrderExpense,
             sortMode = categorySortMode,
@@ -212,7 +235,7 @@ fun ReceiptScanSheet(
         )
     }
     val mergedIncomeCategories = remember(
-        managedCategoryOverrides,
+        effectiveCategoryOverrides,
         deletedCategoryIds,
         categoryOrderIncome,
         categorySortMode,
@@ -220,7 +243,7 @@ fun ReceiptScanSheet(
     ) {
         BuiltInCategoriesCatalog.orderedMergedFor(
             type = TransactionType.INCOME,
-            overrides = managedCategoryOverrides,
+            overrides = effectiveCategoryOverrides,
             deletedIds = deletedCategoryIds,
             savedOrder = categoryOrderIncome,
             sortMode = categorySortMode,
@@ -228,7 +251,7 @@ fun ReceiptScanSheet(
         )
     }
     val mergedTransferCategories = remember(
-        managedCategoryOverrides,
+        effectiveCategoryOverrides,
         deletedCategoryIds,
         categoryOrderTransfer,
         categorySortMode,
@@ -236,7 +259,7 @@ fun ReceiptScanSheet(
     ) {
         BuiltInCategoriesCatalog.orderedMergedFor(
             type = TransactionType.TRANSFER,
-            overrides = managedCategoryOverrides,
+            overrides = effectiveCategoryOverrides,
             deletedIds = deletedCategoryIds,
             savedOrder = categoryOrderTransfer,
             sortMode = categorySortMode,
@@ -1662,6 +1685,7 @@ fun ReceiptScanSheet(
                         label = strings.detectedCategory,
                         testTagPrefix = "receipt",
                         autoDetectedBadge = isCategoryAutoDetected,
+                        strings = strings,
                         onSelectCategory = { picked ->
                             hasManualCategoryOverride = true
                             isCategoryAutoDetected = false
@@ -1671,12 +1695,24 @@ fun ReceiptScanSheet(
                             } else {
                                 ExpenseCategory.OTHER
                             }
-                            editableSubcategory = picked.subcategories.firstOrNull()?.label(language).orEmpty()
+                            editableSubcategory = picked.subcategories.firstOrNull { it.isActive }?.label(language).orEmpty()
                         },
-                        onAddCustomCategory = onAddCustomCategory
+                        onSelectSubcategory = { parent, sub ->
+                            hasManualCategoryOverride = true
+                            isCategoryAutoDetected = false
+                            selectedManagedCategoryId = parent.id
+                            editableCategory = parent.legacyCategory ?: if (editableTransactionType == TransactionType.INCOME) {
+                                ExpenseCategory.SALARY_INCOME
+                            } else {
+                                ExpenseCategory.OTHER
+                            }
+                            editableSubcategory = sub.label(language)
+                        },
+                        onAddCustomCategory = handleUpsertCategory
                     )
 
-                    if (selectedManagedCategory != null && selectedManagedCategory.subcategories.isNotEmpty()) {
+                    val activeReceiptSubs = selectedManagedCategory?.subcategories.orEmpty().filter { it.isActive }
+                    if (selectedManagedCategory != null && activeReceiptSubs.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 text = strings.subcategoryLabel,
@@ -1689,7 +1725,7 @@ fun ReceiptScanSheet(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                selectedManagedCategory.subcategories.forEach { sub ->
+                                activeReceiptSubs.forEach { sub ->
                                     val subLabel = sub.label(language)
                                     val isSelectedSub = editableSubcategory.equals(sub.key, ignoreCase = true) ||
                                         editableSubcategory.equals(subLabel, ignoreCase = true) ||
@@ -1700,9 +1736,24 @@ fun ReceiptScanSheet(
                                             originalLabel = sub.originalLabel,
                                             translations = sub.translations
                                         )
+                                    val subAccent = sub.accentColorOr(selectedManagedCategory.accentColor)
                                     FilterChip(
                                         selected = isSelectedSub,
                                         onClick = { editableSubcategory = subLabel },
+                                        leadingIcon = if (sub.iconKey.isNotBlank()) {
+                                            {
+                                                ManagedCategoryIcon(
+                                                    iconKey = sub.iconKey,
+                                                    contentDescription = null,
+                                                    tint = if (isSelectedSub) MaterialTheme.colorScheme.primary else subAccent,
+                                                    size = 15.dp
+                                                )
+                                            }
+                                        } else null,
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = subAccent.copy(alpha = if (crystal.isDark) 0.24f else 0.16f),
+                                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
+                                        ),
                                         label = { Text(subLabel) },
                                         modifier = Modifier.testTag("receipt_subcat_${sub.key}")
                                     )
@@ -2132,8 +2183,28 @@ fun VoiceEntrySheet(
     var micNotice by remember { mutableStateOf<String?>(null) }
     var isManualEntryOpen by remember { mutableStateOf(false) }
 
+    val sessionUpsertedCategories = remember { mutableStateMapOf<String, ManagedCategoryItem>() }
+    var sessionCategoryRevision by remember { mutableIntStateOf(0) }
+    val effectiveCategoryOverrides = remember(managedCategoryOverrides, sessionCategoryRevision) {
+        if (sessionUpsertedCategories.isEmpty()) {
+            managedCategoryOverrides
+        } else {
+            val merged = linkedMapOf<String, ManagedCategoryItem>()
+            managedCategoryOverrides.forEach { merged[it.id] = it }
+            sessionUpsertedCategories.values.forEach { merged[it.id] = it }
+            merged.values.toList()
+        }
+    }
+    val handleUpsertCategory: ((ManagedCategoryItem) -> Unit)? = onAddCustomCategory?.let { persistCallback ->
+        { upserted ->
+            sessionUpsertedCategories[upserted.id] = upserted
+            sessionCategoryRevision++
+            persistCallback(upserted)
+        }
+    }
+
     val mergedExpenseCategories = remember(
-        managedCategoryOverrides,
+        effectiveCategoryOverrides,
         deletedCategoryIds,
         categoryOrderExpense,
         categorySortMode,
@@ -2141,7 +2212,7 @@ fun VoiceEntrySheet(
     ) {
         BuiltInCategoriesCatalog.orderedMergedFor(
             type = TransactionType.EXPENSE,
-            overrides = managedCategoryOverrides,
+            overrides = effectiveCategoryOverrides,
             deletedIds = deletedCategoryIds,
             savedOrder = categoryOrderExpense,
             sortMode = categorySortMode,
@@ -2149,7 +2220,7 @@ fun VoiceEntrySheet(
         )
     }
     val mergedIncomeCategories = remember(
-        managedCategoryOverrides,
+        effectiveCategoryOverrides,
         deletedCategoryIds,
         categoryOrderIncome,
         categorySortMode,
@@ -2157,7 +2228,7 @@ fun VoiceEntrySheet(
     ) {
         BuiltInCategoriesCatalog.orderedMergedFor(
             type = TransactionType.INCOME,
-            overrides = managedCategoryOverrides,
+            overrides = effectiveCategoryOverrides,
             deletedIds = deletedCategoryIds,
             savedOrder = categoryOrderIncome,
             sortMode = categorySortMode,
@@ -2165,7 +2236,7 @@ fun VoiceEntrySheet(
         )
     }
     val mergedTransferCategories = remember(
-        managedCategoryOverrides,
+        effectiveCategoryOverrides,
         deletedCategoryIds,
         categoryOrderTransfer,
         categorySortMode,
@@ -2173,7 +2244,7 @@ fun VoiceEntrySheet(
     ) {
         BuiltInCategoriesCatalog.orderedMergedFor(
             type = TransactionType.TRANSFER,
-            overrides = managedCategoryOverrides,
+            overrides = effectiveCategoryOverrides,
             deletedIds = deletedCategoryIds,
             savedOrder = categoryOrderTransfer,
             sortMode = categorySortMode,
@@ -2815,7 +2886,7 @@ fun VoiceEntrySheet(
                                     }
                                 }
                             } else {
-                                // Unified synchronized Category Picker (12 Expense / 5 Income + Custom Add)
+                                // Unified synchronized Category Picker (+ New Category / New Subcategory)
                                 UnifiedCategoryPickerSection(
                                     transactionType = editableType,
                                     categories = activeManagedCategories,
@@ -2824,6 +2895,7 @@ fun VoiceEntrySheet(
                                     label = strings.detectedCategory,
                                     testTagPrefix = "voice",
                                     autoDetectedBadge = isCategoryAutoDetected,
+                                    strings = strings,
                                     onSelectCategory = { picked ->
                                         hasManualCategoryOverride = true
                                         isCategoryAutoDetected = false
@@ -2833,14 +2905,27 @@ fun VoiceEntrySheet(
                                         } else {
                                             ExpenseCategory.OTHER
                                         }
-                                        val firstSub = picked.subcategories.firstOrNull()
+                                        val firstSub = picked.subcategories.firstOrNull { it.isActive }
                                         editableSubcategoryId = firstSub?.key
                                         editableSubcategory = firstSub?.label(language).orEmpty()
                                     },
-                                    onAddCustomCategory = onAddCustomCategory
+                                    onSelectSubcategory = { parent, sub ->
+                                        hasManualCategoryOverride = true
+                                        isCategoryAutoDetected = false
+                                        selectedManagedCategoryId = parent.id
+                                        editableCategory = parent.legacyCategory ?: if (editableType == TransactionType.INCOME) {
+                                            ExpenseCategory.SALARY_INCOME
+                                        } else {
+                                            ExpenseCategory.OTHER
+                                        }
+                                        editableSubcategoryId = sub.key
+                                        editableSubcategory = sub.label(language)
+                                    },
+                                    onAddCustomCategory = handleUpsertCategory
                                 )
 
-                                if (selectedManagedCategory != null && selectedManagedCategory.subcategories.isNotEmpty()) {
+                                val activeVoiceSubs = selectedManagedCategory?.subcategories.orEmpty().filter { it.isActive }
+                                if (selectedManagedCategory != null && activeVoiceSubs.isNotEmpty()) {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(
                                             text = strings.subcategoryLabel,
@@ -2853,7 +2938,7 @@ fun VoiceEntrySheet(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            selectedManagedCategory.subcategories.forEach { sub ->
+                                            activeVoiceSubs.forEach { sub ->
                                                 val subLabel = sub.label(language)
                                                 val isSelectedSub = editableSubcategoryId.equals(sub.key, ignoreCase = true) ||
                                                     editableSubcategory.equals(subLabel, ignoreCase = true) ||
@@ -2864,12 +2949,27 @@ fun VoiceEntrySheet(
                                                         originalLabel = sub.originalLabel,
                                                         translations = sub.translations
                                                     )
+                                                val subAccent = sub.accentColorOr(selectedManagedCategory.accentColor)
                                                 FilterChip(
                                                     selected = isSelectedSub,
                                                     onClick = {
                                                         editableSubcategoryId = sub.key
                                                         editableSubcategory = subLabel
                                                     },
+                                                    leadingIcon = if (sub.iconKey.isNotBlank()) {
+                                                        {
+                                                            ManagedCategoryIcon(
+                                                                iconKey = sub.iconKey,
+                                                                contentDescription = null,
+                                                                tint = if (isSelectedSub) MaterialTheme.colorScheme.primary else subAccent,
+                                                                size = 15.dp
+                                                            )
+                                                        }
+                                                    } else null,
+                                                    colors = FilterChipDefaults.filterChipColors(
+                                                        selectedContainerColor = subAccent.copy(alpha = if (crystal.isDark) 0.24f else 0.16f),
+                                                        selectedLabelColor = MaterialTheme.colorScheme.onSurface
+                                                    ),
                                                     label = { Text(subLabel) },
                                                     modifier = Modifier.testTag("voice_subcat_${sub.key}")
                                                 )

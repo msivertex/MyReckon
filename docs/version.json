@@ -1,9 +1,9 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.0",
+  "versionCode": 4,
+  "versionName": "1.3.0",
   "apkUrl": "https://github.com/msivertex/MyReckon/releases/download/latest/MyReckon.apk",
   "landingUrl": "https://msivertex.github.io/MyReckon/",
-  "notesEn": "New notification system added.",
-  "notesBn": "নতুন notification system যোগ হয়েছে।",
+  "notesEn": "Updated category system, in-entry category & subcategory creation, and improved loan installment & remittance accounting.",
+  "notesBn": "নতুন ক্যাটাগরি সিস্টেম, লেনদেন এন্ট্রিতেই ক্যাটাগরি ও সাব-ক্যাটাগরি যোগ, এবং লোন কিস্তি ও রেমিট্যান্স হিসাব আরও উন্নত হয়েছে।",
   "minSupportedVersionCode": 1
 }

@@ -247,8 +247,14 @@ data class SubcategoryOption(
     val en: String,
     val bn: String,
     val originalLabel: String = "",
-    val translations: Map<String, String> = emptyMap()
+    val translations: Map<String, String> = emptyMap(),
+    val iconKey: String = "",
+    val colorArgb: Long? = null,
+    val isActive: Boolean = true
 ) {
+    fun accentColorOr(fallback: Color): Color =
+        colorArgb?.takeIf { it != 0L }?.let { Color(it) } ?: fallback
+
     fun label(lang: AppLanguage): String =
         com.example.localization.CustomLabelLocalizationEngine.resolveLabel(
             en = en,
@@ -560,8 +566,208 @@ object CategoryEditorCatalog {
 }
 
 object BuiltInCategoriesCatalog {
+    private fun sub(en: String, bn: String): SubcategoryOption =
+        SubcategoryOption(key = en, en = en, bn = bn)
+
     val all: List<ManagedCategoryItem> = listOf(
-        // Expense Categories (12)
+        // ============================================================
+        // INCOME CATEGORIES (12) — Exact approved order & source names
+        // ============================================================
+        ManagedCategoryItem(
+            id = "inc_salary",
+            type = TransactionType.INCOME,
+            en = "Salary & Allowances",
+            bn = "বেতন ও ভাতা",
+            accentColor = CatIncome,
+            iconKey = "payments",
+            subcategories = listOf(
+                sub("Monthly Salary", "মাসিক বেতন"),
+                sub("Monthly Allowance", "মাসিক ভাতা"),
+                sub("Bonus", "বোনাস"),
+                sub("Overtime", "ওভারটাইম"),
+                sub("Commission", "কমিশন"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_business",
+            type = TransactionType.INCOME,
+            en = "Business",
+            bn = "ব্যবসা",
+            accentColor = Color(0xFF0D9488),
+            iconKey = "business",
+            subcategories = listOf(
+                sub("Product Sales", "পণ্য বিক্রয়"),
+                sub("Service Sales", "সেবা বিক্রয়"),
+                sub("Business Profit", "ব্যবসায়িক মুনাফা"),
+                sub("Partnership Income", "অংশীদারিত্ব আয়"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_freelancing",
+            type = TransactionType.INCOME,
+            en = "Freelancing & Remote Work",
+            bn = "ফ্রিল্যান্সিং ও রিমোট কাজ",
+            accentColor = Color(0xFF4338CA),
+            iconKey = "work",
+            subcategories = listOf(
+                sub("Project Income", "প্রজেক্ট আয়"),
+                sub("Hourly Income", "ঘণ্টাভিত্তিক আয়"),
+                sub("Consulting", "পরামর্শ সেবা"),
+                sub("Foreign Client", "বিদেশি ক্লায়েন্ট"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_content_social",
+            type = TransactionType.INCOME,
+            en = "Content & Social Media",
+            bn = "কনটেন্ট ও সোশ্যাল মিডিয়া",
+            accentColor = Color(0xFFC026D3),
+            iconKey = "entertainment",
+            subcategories = listOf(
+                sub("Advertising Income", "বিজ্ঞাপন আয়"),
+                sub("Sponsorship", "স্পনসরশিপ"),
+                sub("Affiliate Income", "অ্যাফিলিয়েট আয়"),
+                sub("Live Gifts", "লাইভ গিফট"),
+                sub("Subscription Income", "সাবস্ক্রিপশন আয়"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_rent_property",
+            type = TransactionType.INCOME,
+            en = "Rent & Property",
+            bn = "ভাড়া ও সম্পত্তি",
+            accentColor = Color(0xFF4F46E5),
+            iconKey = "apartment",
+            subcategories = listOf(
+                sub("House Rent", "বাসা ভাড়া"),
+                sub("Shop Rent", "দোকান ভাড়া"),
+                sub("Land Rent", "জমি ভাড়া"),
+                sub("Vehicle Rent", "গাড়ি ভাড়া"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = InvestmentReturnCodec.INVESTMENT_RETURN_CATEGORY_ID,
+            type = TransactionType.INCOME,
+            en = "Investment Income",
+            bn = "বিনিয়োগ আয়",
+            accentColor = Color(0xFF10B981),
+            iconKey = "trending_up",
+            subcategories = listOf(
+                sub("Bank Profit", "ব্যাংক মুনাফা"),
+                sub("DPS & Fixed Deposit Profit", "ডিপিএস ও এফডিআর মুনাফা"),
+                sub("Share Dividend", "শেয়ার লভ্যাংশ"),
+                sub("Share Sale Profit", "শেয়ার বিক্রয়ের লাভ"),
+                sub("Gold Sale Profit", "স্বর্ণ বিক্রয়ের লাভ"),
+                sub("Digital Asset Income", "ডিজিটাল অ্যাসেট আয়"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_remittance_family",
+            type = TransactionType.INCOME,
+            en = "Remittance & Family",
+            bn = "রেমিট্যান্স ও পরিবার",
+            accentColor = Color(0xFF0284C7),
+            iconKey = "currency_exchange",
+            subcategories = listOf(
+                sub("Remittance Incentive", "রেমিট্যান্স প্রণোদনা"),
+                sub("Family Support", "পারিবারিক সহায়তা"),
+                sub("Cash Gift", "নগদ উপহার"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_govt_benefits",
+            type = TransactionType.INCOME,
+            en = "Government & Social Benefits",
+            bn = "সরকারি ও সামাজিক ভাতা",
+            accentColor = Color(0xFF7C3AED),
+            iconKey = "gavel",
+            subcategories = listOf(
+                sub("Pension", "পেনশন"),
+                sub("Government Allowance", "সরকারি ভাতা"),
+                sub("Grant", "অনুদান"),
+                sub("Tax Refund", "কর ফেরত"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_agriculture",
+            type = TransactionType.INCOME,
+            en = "Agriculture & Production",
+            bn = "কৃষি ও উৎপাদন",
+            accentColor = Color(0xFF16A34A),
+            iconKey = "groceries",
+            subcategories = listOf(
+                sub("Crop Sales", "ফসল বিক্রয়"),
+                sub("Fish Sales", "মাছ বিক্রয়"),
+                sub("Livestock & Farming", "পশুপালন ও খামার"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_service_professional",
+            type = TransactionType.INCOME,
+            en = "Service & Professional Income",
+            bn = "সেবা ও পেশাগত আয়",
+            accentColor = Color(0xFF0369A1),
+            iconKey = "build",
+            subcategories = listOf(
+                sub("Tuition", "টিউশন"),
+                sub("Training", "প্রশিক্ষণ"),
+                sub("Consulting", "পরামর্শ সেবা"),
+                sub("Repair Service", "মেরামত সেবা"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_refund",
+            type = TransactionType.INCOME,
+            en = "Sales, Refunds & Rewards",
+            bn = "বিক্রয়, রিফান্ড ও রিওয়ার্ড",
+            accentColor = Color(0xFFD97706),
+            iconKey = "gift",
+            subcategories = listOf(
+                sub("Used Item Sales", "ব্যবহৃত পণ্য বিক্রয়"),
+                sub("Product Refund", "পণ্য রিফান্ড"),
+                sub("Cashback", "ক্যাশব্যাক"),
+                sub("Prize", "পুরস্কার"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SALARY_INCOME
+        ),
+        ManagedCategoryItem(
+            id = "inc_other",
+            type = TransactionType.INCOME,
+            en = "Other Income",
+            bn = "অন্যান্য আয়",
+            accentColor = Color(0xFF6366F1),
+            iconKey = "other",
+            subcategories = listOf(
+                sub("Irregular Income", "অনিয়মিত আয়"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.OTHER
+        ),
+
+        // ============================================================
+        // EXPENSE CATEGORIES (24) — Exact approved order & source names
+        // ============================================================
         ManagedCategoryItem(
             id = "exp_food_dining",
             type = TransactionType.EXPENSE,
@@ -570,9 +776,12 @@ object BuiltInCategoriesCatalog {
             accentColor = CatFood,
             iconKey = "restaurant",
             subcategories = listOf(
-                SubcategoryOption("Restaurant", "Restaurant", "রেস্টুরেন্ট"),
-                SubcategoryOption("Coffee & Tea", "Coffee & Tea", "চা ও কফি"),
-                SubcategoryOption("Snacks", "Meals & Snacks", "নাস্তা ও খাবার")
+                sub("Restaurant", "রেস্টুরেন্ট"),
+                sub("Fast Food", "ফাস্ট ফুড"),
+                sub("Tea & Coffee", "চা ও কফি"),
+                sub("Online Food", "অনলাইন খাবার"),
+                sub("Guest Hospitality", "অতিথি আপ্যায়ন"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.FOOD_DINING
         ),
@@ -584,65 +793,182 @@ object BuiltInCategoriesCatalog {
             accentColor = CatGroceries,
             iconKey = "groceries",
             subcategories = listOf(
-                SubcategoryOption("Super Shop", "Super Shop", "সুপার শপ"),
-                SubcategoryOption("Kacha Bazar", "Kacha Bazar", "কাঁচাবাজার"),
-                SubcategoryOption("Fish & Meat", "Fish & Meat", "মাছ ও মাংস")
+                sub("Rice & Lentils", "চাল ও ডাল"),
+                sub("Fish & Meat", "মাছ ও মাংস"),
+                sub("Vegetables", "শাকসবজি"),
+                sub("Fruits", "ফলমূল"),
+                sub("Oil & Spices", "তেল ও মশলা"),
+                sub("Milk & Eggs", "দুধ ও ডিম"),
+                sub("Household Supplies", "গৃহস্থালি সামগ্রী"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.GROCERIES
         ),
         ManagedCategoryItem(
-            id = "exp_housing_rent",
-            type = TransactionType.EXPENSE,
-            en = "Housing & Rent",
-            bn = "বাসা ভাড়া ও আবাসন",
-            accentColor = CatRent,
-            iconKey = "home",
-            subcategories = listOf(
-                SubcategoryOption("House Rent", "House Rent", "বাসা ভাড়া"),
-                SubcategoryOption("Service Charge", "Service Charge", "সার্ভিস চার্জ"),
-                SubcategoryOption("Maintenance", "Home Maintenance", "বাসা মেরামত")
-            ),
-            legacyCategory = ExpenseCategory.RENT_UTILITIES
-        ),
-        ManagedCategoryItem(
-            id = "exp_utilities_bills",
-            type = TransactionType.EXPENSE,
-            en = "Utilities & Bills",
-            bn = "ইউটিলিটি ও বিল",
-            accentColor = Color(0xFF0284C7),
-            iconKey = "bills",
-            subcategories = listOf(
-                SubcategoryOption("Electricity", "Electricity Bill", "বিদ্যুৎ বিল"),
-                SubcategoryOption("Gas & Water", "Gas & Water", "গ্যাস ও পানি"),
-                SubcategoryOption("Internet & Mobile", "Internet & Recharge", "ইন্টারনেট ও রিচার্জ")
-            ),
-            legacyCategory = ExpenseCategory.RENT_UTILITIES
-        ),
-        ManagedCategoryItem(
             id = "exp_transport",
             type = TransactionType.EXPENSE,
-            en = "Transport & Commute",
-            bn = "যাতায়াত ও পরিবহন",
+            en = "Transport",
+            bn = "যাতায়াত",
             accentColor = CatTransport,
             iconKey = "transport",
             subcategories = listOf(
-                SubcategoryOption("Ride Share", "Ride Share", "রাইড শেয়ার"),
-                SubcategoryOption("Metro & Bus", "Metro & Bus", "মেট্রো ও বাস"),
-                SubcategoryOption("Fuel", "Fuel / CNG", "জ্বালানি")
+                sub("Bus", "বাস"),
+                sub("Rickshaw", "রিকশা"),
+                sub("Ride Sharing", "রাইড শেয়ারিং"),
+                sub("Taxi", "ট্যাক্সি"),
+                sub("Train Ticket", "ট্রেন টিকেট"),
+                sub("Flight Ticket", "ফ্লাইট টিকেট"),
+                sub("Boat or Ferry", "নৌকা বা ফেরি"),
+                sub("Fuel", "জ্বালানি"),
+                sub("Parking", "পার্কিং"),
+                sub("Toll", "টোল"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.TRANSPORT
         ),
         ManagedCategoryItem(
-            id = "exp_family_remittance",
+            id = "exp_shopping",
             type = TransactionType.EXPENSE,
-            en = "Family & Remittance",
-            bn = "পরিবার ও রেমিট্যান্স",
-            accentColor = Color(0xFF0D9488),
-            iconKey = "payments",
+            en = "Shopping",
+            bn = "কেনাকাটা",
+            accentColor = CatShopping,
+            iconKey = "shopping",
             subcategories = listOf(
-                SubcategoryOption("Home Remittance", "Home Remittance", "দেশে টাকা পাঠানো"),
-                SubcategoryOption("Parents & Family", "Parents & Family", "পরিবার খরচ"),
-                SubcategoryOption("Education", "Family Education", "পড়াশোনা")
+                sub("Clothing", "পোশাক"),
+                sub("Shoes", "জুতা"),
+                sub("Cosmetics", "প্রসাধনী"),
+                sub("Electronics", "ইলেকট্রনিক্স"),
+                sub("Mobile & Gadgets", "মোবাইল ও গ্যাজেট"),
+                sub("Furniture", "আসবাবপত্র"),
+                sub("Household Products", "গৃহস্থালি পণ্য"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SHOPPING
+        ),
+        ManagedCategoryItem(
+            id = "exp_online_shopping",
+            type = TransactionType.EXPENSE,
+            en = "Online Shopping",
+            bn = "অনলাইন কেনাকাটা",
+            accentColor = Color(0xFF9333EA),
+            iconKey = "devices",
+            subcategories = listOf(
+                sub("E-commerce Marketplace", "ই-কমার্স মার্কেটপ্লেস"),
+                sub("Brand or Shop Website", "ব্র্যান্ড বা শপ ওয়েবসাইট"),
+                sub("Shop Mobile App", "শপ মোবাইল অ্যাপ"),
+                sub("Facebook Page", "ফেসবুক পেজ"),
+                sub("Instagram or TikTok Shop", "ইনস্টাগ্রাম বা টিকটক শপ"),
+                sub("Online Grocery", "অনলাইন গ্রোসারি"),
+                sub("Online Food Order", "অনলাইন ফুড অর্ডার"),
+                sub("International Online Shopping", "আন্তর্জাতিক অনলাইন কেনাকাটা"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.SHOPPING
+        ),
+        ManagedCategoryItem(
+            id = "exp_housing_rent",
+            type = TransactionType.EXPENSE,
+            en = "Home & Utilities",
+            bn = "বাসা ও ইউটিলিটি",
+            accentColor = CatRent,
+            iconKey = "home",
+            subcategories = listOf(
+                sub("House Rent", "বাসা ভাড়া"),
+                sub("Electricity Bill", "বিদ্যুৎ বিল"),
+                sub("Gas Bill", "গ্যাস বিল"),
+                sub("Water Bill", "পানি বিল"),
+                sub("Domestic Worker Salary", "গৃহকর্মীর বেতন"),
+                sub("Service Charge", "সার্ভিস চার্জ"),
+                sub("Cleaning Cost", "পরিষ্কার-পরিচ্ছন্নতা খরচ"),
+                sub("Repair & Service", "মেরামত ও সার্ভিস"),
+                sub("Furniture Purchase", "আসবাবপত্র ক্রয়"),
+                sub("Home Decoration", "ঘর সাজানো"),
+                sub("Kitchen Items", "রান্নাঘরের সামগ্রী"),
+                sub("Security Deposit", "সিকিউরিটি ডিপোজিট"),
+                sub("House Moving", "বাসা পরিবর্তন"),
+                sub("Broker Fee", "দালাল বা ব্রোকার ফি"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.RENT_UTILITIES
+        ),
+        ManagedCategoryItem(
+            id = "exp_mobile_internet",
+            type = TransactionType.EXPENSE,
+            en = "Mobile & Internet Bills",
+            bn = "মোবাইল ও ইন্টারনেট বিল",
+            accentColor = Color(0xFF0284C7),
+            iconKey = "wifi",
+            subcategories = listOf(
+                sub("Mobile Recharge", "মোবাইল রিচার্জ"),
+                sub("Internet Pack", "ইন্টারনেট প্যাক"),
+                sub("Minute Pack", "মিনিট প্যাক"),
+                sub("Bundle Pack", "বান্ডেল প্যাক"),
+                sub("Wi-Fi Bill", "ওয়াই-ফাই বিল"),
+                sub("SIM & eSIM Purchase", "সিম ও ই-সিম ক্রয়"),
+                sub("Roaming Charge", "রোমিং চার্জ"),
+                sub("Mobile Servicing", "মোবাইল সার্ভিসিং"),
+                sub("Satellite Internet", "স্যাটেলাইট ইন্টারনেট"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.RENT_UTILITIES
+        ),
+        ManagedCategoryItem(
+            id = "exp_subscriptions",
+            type = TransactionType.EXPENSE,
+            en = "Digital Subscriptions",
+            bn = "ডিজিটাল সাবস্ক্রিপশন",
+            accentColor = Color(0xFF6366F1),
+            iconKey = "devices",
+            subcategories = listOf(
+                sub("Dish Bill", "ডিশ বিল"),
+                sub("TV & Video Subscription", "টিভি ও ভিডিও সাবস্ক্রিপশন"),
+                sub("Music Subscription", "মিউজিক সাবস্ক্রিপশন"),
+                sub("Premium App Subscription", "প্রিমিয়াম অ্যাপ সাবস্ক্রিপশন"),
+                sub("AI Premium Subscription", "এআই প্রিমিয়াম সাবস্ক্রিপশন"),
+                sub("Cloud Storage", "ক্লাউড স্টোরেজ"),
+                sub("Website, Domain & Hosting", "ওয়েবসাইট, ডোমেইন ও হোস্টিং"),
+                sub("Verified Badge Subscription", "ভেরিফায়েড ব্যাজ সাবস্ক্রিপশন"),
+                sub("Gaming Subscription", "গেমিং সাবস্ক্রিপশন"),
+                sub("Digital Security", "ডিজিটাল নিরাপত্তা"),
+                sub("Other Digital Services", "অন্যান্য ডিজিটাল সেবা")
+            ),
+            legacyCategory = ExpenseCategory.ENTERTAINMENT
+        ),
+        ManagedCategoryItem(
+            id = "exp_family",
+            type = TransactionType.EXPENSE,
+            en = "Family",
+            bn = "পরিবার",
+            accentColor = Color(0xFF0D9488),
+            iconKey = "child_care",
+            subcategories = listOf(
+                sub("Parents", "মা-বাবা"),
+                sub("Spouse & Children", "স্ত্রী ও সন্তান"),
+                sub("Relatives", "আত্মীয়-স্বজন"),
+                sub("Children's Expenses", "সন্তানের খরচ"),
+                sub("Elder Care", "বয়স্কদের যত্ন"),
+                sub("Family Support", "পারিবারিক সহায়তা"),
+                sub("Pets", "পোষা প্রাণী"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.OTHER
+        ),
+        ManagedCategoryItem(
+            id = "exp_education",
+            type = TransactionType.EXPENSE,
+            en = "Education",
+            bn = "শিক্ষা",
+            accentColor = Color(0xFF0369A1),
+            iconKey = "education",
+            subcategories = listOf(
+                sub("School & College Fees", "স্কুল ও কলেজ ফি"),
+                sub("University Fees", "বিশ্ববিদ্যালয় ফি"),
+                sub("Coaching", "কোচিং"),
+                sub("Books & Study Materials", "বই ও শিক্ষা উপকরণ"),
+                sub("Exam Fees", "পরীক্ষার ফি"),
+                sub("Online Courses", "অনলাইন কোর্স"),
+                sub("Training", "প্রশিক্ষণ"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.OTHER
         ),
@@ -654,274 +980,422 @@ object BuiltInCategoriesCatalog {
             accentColor = CatHealth,
             iconKey = "health",
             subcategories = listOf(
-                SubcategoryOption("Medicine", "Medicine", "ঔষধ"),
-                SubcategoryOption("Doctor", "Doctor Visit", "ডাক্তার ফি"),
-                SubcategoryOption("Lab & Test", "Hospital & Lab", "হাসপাতাল ও টেস্ট")
+                sub("Doctor", "ডাক্তার"),
+                sub("Medicine", "ঔষধ"),
+                sub("Tests", "পরীক্ষা-নিরীক্ষা"),
+                sub("Hospital", "হাসপাতাল"),
+                sub("Dental Care", "দাঁতের চিকিৎসা"),
+                sub("Eye Care", "চোখের চিকিৎসা"),
+                sub("Mental Health", "মানসিক স্বাস্থ্য"),
+                sub("Telemedicine", "টেলিমেডিসিন"),
+                sub("Health Insurance", "স্বাস্থ্য বিমা"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.HEALTH
         ),
         ManagedCategoryItem(
-            id = "exp_shopping",
+            id = "exp_personal_care",
             type = TransactionType.EXPENSE,
-            en = "Shopping & Apparel",
-            bn = "কেনাকাটা ও পোশাক",
-            accentColor = CatShopping,
-            iconKey = "shopping",
+            en = "Personal Care",
+            bn = "ব্যক্তিগত যত্ন",
+            accentColor = Color(0xFF14B8A6),
+            iconKey = "fitness",
             subcategories = listOf(
-                SubcategoryOption("Clothing", "Clothing", "পোশাক"),
-                SubcategoryOption("Electronics", "Electronics", "ইলেকট্রনিক্স"),
-                SubcategoryOption("Home Care", "Home Care", "ঘরের সামগ্রী")
+                sub("Salon & Beauty Care", "সেলুন ও রূপচর্চা"),
+                sub("Skin Care", "ত্বকের যত্ন"),
+                sub("Gym & Exercise", "জিম ও ব্যায়াম"),
+                sub("Personal Items", "ব্যক্তিগত সামগ্রী"),
+                sub("Clothing Care", "পোশাকের যত্ন"),
+                sub("Other", "অন্যান্য")
             ),
-            legacyCategory = ExpenseCategory.SHOPPING
+            legacyCategory = ExpenseCategory.OTHER
         ),
         ManagedCategoryItem(
-            id = "exp_subscriptions",
+            id = "exp_donation_sadaqah",
             type = TransactionType.EXPENSE,
-            en = "Subscriptions & Digital",
-            bn = "সাবস্ক্রিপশন ও ডিজিটাল সেবা",
+            en = "Donation & Sadaqah",
+            bn = "দান ও সদকা",
+            accentColor = Color(0xFFF43F5E),
+            iconKey = "volunteer_activism",
+            subcategories = listOf(
+                sub("Zakat", "যাকাত"),
+                sub("Sadaqah", "সদকা"),
+                sub("Fitra", "ফিতরা"),
+                sub("Mosque or Madrasa Donation", "মসজিদ বা মাদ্রাসায় দান"),
+                sub("Help for Needy People", "অসহায় মানুষকে সহায়তা"),
+                sub("Relief & Emergency Help", "ত্রাণ ও জরুরি সহায়তা"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.OTHER
+        ),
+        ManagedCategoryItem(
+            id = "exp_religious_festivals",
+            type = TransactionType.EXPENSE,
+            en = "Religious & Festivals",
+            bn = "ধর্মীয় ও উৎসব",
+            accentColor = Color(0xFF059669),
+            iconKey = "celebration",
+            subcategories = listOf(
+                sub("Ramadan", "রমজান"),
+                sub("Iftar Party", "ইফতার পার্টি"),
+                sub("Sehri", "সেহরি"),
+                sub("Eid al-Fitr", "ঈদুল ফিতর"),
+                sub("Eid al-Adha", "ঈদুল আযহা"),
+                sub("Qurbani Animal or Share", "কোরবানির পশু বা ভাগ"),
+                sub("Qurbani Related Costs", "কোরবানি সংক্রান্ত খরচ"),
+                sub("Hajj & Umrah", "হজ ও ওমরাহ"),
+                sub("Puja", "পূজা"),
+                sub("Christmas", "বড়দিন"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.OTHER
+        ),
+        ManagedCategoryItem(
+            id = "exp_gifts",
+            type = TransactionType.EXPENSE,
+            en = "Gifts",
+            bn = "উপহার",
+            accentColor = Color(0xFFDB2777),
+            iconKey = "gift",
+            subcategories = listOf(
+                sub("Family Gift", "পারিবারিক উপহার"),
+                sub("Birthday Gift", "জন্মদিনের উপহার"),
+                sub("Wedding Gift", "বিয়ের উপহার"),
+                sub("Eid & Festival Gift", "ঈদ ও উৎসবের উপহার"),
+                sub("Children's Gift", "শিশুদের উপহার"),
+                sub("Friend Gift", "বন্ধুর উপহার"),
+                sub("Colleague Gift", "সহকর্মীর উপহার"),
+                sub("Flowers & Cake", "ফুল ও কেক"),
+                sub("Cash Gift", "নগদ উপহার"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.OTHER
+        ),
+        ManagedCategoryItem(
+            id = "exp_events",
+            type = TransactionType.EXPENSE,
+            en = "Events",
+            bn = "অনুষ্ঠান",
+            accentColor = Color(0xFFEA580C),
+            iconKey = "celebration",
+            subcategories = listOf(
+                sub("Wedding", "বিয়ে"),
+                sub("Gaye Holud & Bou Bhat", "গায়ে হলুদ ও বৌভাত"),
+                sub("Birthday", "জন্মদিন"),
+                sub("Aqeeqah", "আকিকা"),
+                sub("Social Event", "সামাজিক অনুষ্ঠান"),
+                sub("Office or Work Event", "অফিস বা কাজের অনুষ্ঠান"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.ENTERTAINMENT
+        ),
+        ManagedCategoryItem(
+            id = "exp_entertainment",
+            type = TransactionType.EXPENSE,
+            en = "Entertainment",
+            bn = "বিনোদন",
             accentColor = CatEntertainment,
             iconKey = "entertainment",
             subcategories = listOf(
-                SubcategoryOption("Streaming", "Streaming & Apps", "স্ট্রিমিং ও অ্যাপ"),
-                SubcategoryOption("Cloud & Software", "Cloud & Software", "ক্লাউড ও সফটওয়্যার"),
-                SubcategoryOption("Gaming", "Games & Media", "গেমস ও মিডিয়া")
+                sub("Cinema", "সিনেমা"),
+                sub("Sports", "খেলাধুলা"),
+                sub("Games", "গেমস"),
+                sub("Concerts & Events", "কনসার্ট ও অনুষ্ঠান"),
+                sub("Hobbies", "শখ"),
+                sub("Books & Magazines", "বই ও ম্যাগাজিন"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.ENTERTAINMENT
         ),
         ManagedCategoryItem(
             id = "exp_travel",
             type = TransactionType.EXPENSE,
-            en = "Travel & Vacation",
+            en = "Travel & Holidays",
             bn = "ভ্রমণ ও ছুটি",
-            accentColor = Color(0xFF4F46E5),
+            accentColor = Color(0xFF0891B2),
             iconKey = "travel",
             subcategories = listOf(
-                SubcategoryOption("Flights & Tickets", "Flights & Tickets", "ফ্লাইট ও টিকেট"),
-                SubcategoryOption("Hotel & Stay", "Hotel & Resort", "হোটেল ও রিসোর্ট"),
-                SubcategoryOption("Tour", "Tour & Outing", "ট্যুর ও ভ্রমণ")
+                sub("Hotel Booking", "হোটেল বুকিং"),
+                sub("Visa", "ভিসা"),
+                sub("Tour Package", "ট্যুর প্যাকেজ"),
+                sub("Guide Cost", "গাইড খরচ"),
+                sub("Sightseeing", "দর্শনীয় স্থান ভ্রমণ"),
+                sub("Entry Ticket", "প্রবেশ টিকেট"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.ENTERTAINMENT
         ),
         ManagedCategoryItem(
-            id = "exp_charity_gifts",
+            id = "exp_govt_deduction",
             type = TransactionType.EXPENSE,
-            en = "Charity & Gifts",
-            bn = "দান ও উপহার",
-            accentColor = Color(0xFFDB2777),
-            iconKey = "gift",
+            en = "Government Deduction",
+            bn = "সরকারি কর্তন",
+            accentColor = Color(0xFF7C3AED),
+            iconKey = "gavel",
             subcategories = listOf(
-                SubcategoryOption("Charity & Zakat", "Charity & Zakat", "দান ও যাকাত"),
-                SubcategoryOption("Gift", "Gifts & Events", "উপহার ও অনুষ্ঠান")
+                sub("Salary Deduction", "বেতন কর্তন"),
+                sub("Security Fee", "নিরাপত্তা ফি"),
+                sub("Medical Assistance Fund", "চিকিৎসা সহায়তা তহবিল"),
+                sub("Foreign Income Deduction", "বৈদেশিক আয় কর্তন"),
+                sub("Welfare Fund", "কল্যাণ তহবিল"),
+                sub("Pension Fund", "পেনশন তহবিল"),
+                sub("Insurance or Risk Fund", "বিমা বা ঝুঁকি তহবিল"),
+                sub("Housing & Mess Deduction", "আবাসন ও মেস কর্তন"),
+                sub("Ration & Uniform Deduction", "রেশন ও ইউনিফর্ম কর্তন"),
+                sub("Other Government Deduction", "অন্যান্য সরকারি কর্তন")
             ),
             legacyCategory = ExpenseCategory.OTHER
         ),
         ManagedCategoryItem(
-            id = LoanCategoryCodec.GIVE_LOAN_CATEGORY_ID,
+            id = "exp_tax_fees_insurance",
             type = TransactionType.EXPENSE,
-            en = "Give Loan",
-            bn = "ধার প্রদান",
+            en = "Tax, Fees & Insurance",
+            bn = "কর, ফি ও বিমা",
+            accentColor = Color(0xFF1D4ED8),
+            iconKey = "verified_user",
+            subcategories = listOf(
+                sub("Income Tax", "আয়কর"),
+                sub("Government Fee", "সরকারি ফি"),
+                sub("License", "লাইসেন্স"),
+                sub("Passport & Documents", "পাসপোর্ট ও কাগজপত্র"),
+                sub("Vehicle Insurance", "গাড়ির বিমা"),
+                sub("Life Insurance", "জীবন বিমা"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.OTHER
+        ),
+        ManagedCategoryItem(
+            id = "exp_vehicle",
+            type = TransactionType.EXPENSE,
+            en = "Vehicle Expenses",
+            bn = "গাড়ি ও যানবাহন খরচ",
+            accentColor = Color(0xFFDC2626),
+            iconKey = "local_gas_station",
+            subcategories = listOf(
+                sub("Fuel", "জ্বালানি"),
+                sub("Electric Charging", "ইলেকট্রিক চার্জিং"),
+                sub("Servicing", "সার্ভিসিং"),
+                sub("Parts", "যন্ত্রাংশ"),
+                sub("Repair", "মেরামত"),
+                sub("Vehicle Decoration", "গাড়ি সাজানো"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.TRANSPORT
+        ),
+        ManagedCategoryItem(
+            id = "exp_work_business",
+            type = TransactionType.EXPENSE,
+            en = "Work & Business",
+            bn = "কাজ ও ব্যবসা",
+            accentColor = Color(0xFF0E7490),
+            iconKey = "business",
+            subcategories = listOf(
+                sub("Office Expenses", "অফিস খরচ"),
+                sub("Business Products", "ব্যবসায়িক পণ্য"),
+                sub("Advertising", "বিজ্ঞাপন"),
+                sub("Delivery", "ডেলিভারি"),
+                sub("Employee Salary", "কর্মচারীর বেতন"),
+                sub("Business Rent", "ব্যবসা প্রতিষ্ঠানের ভাড়া"),
+                sub("Home Office", "হোম অফিস"),
+                sub("AI & Automation Services", "এআই ও অটোমেশন সেবা"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.OTHER
+        ),
+        ManagedCategoryItem(
+            id = "exp_loan_installments",
+            type = TransactionType.EXPENSE,
+            en = "Loan & Installments",
+            bn = "ঋণ ও কিস্তি",
             accentColor = Color(0xFFD97706),
-            iconKey = "handshake",
+            iconKey = "bills",
             subcategories = listOf(
-                SubcategoryOption("Give Loan Bank / Card", "Bank / Card", "ব্যাংক / কার্ড"),
-                SubcategoryOption("Give Loan MFS", "Mobile Banking (MFS)", "মোবাইল ব্যাংকিং (MFS)"),
-                SubcategoryOption("Cash Help", "Cash Help", "নগদ সহায়তা"),
-                SubcategoryOption("Urgent Loan", "Urgent Loan", "জরুরি ধার")
-            ),
-            legacyCategory = ExpenseCategory.OTHER
-        ),
-        ManagedCategoryItem(
-            id = LoanCategoryCodec.LOAN_REPAID_CATEGORY_ID,
-            type = TransactionType.EXPENSE,
-            en = "Loan Repaid",
-            bn = "ধার শোধ",
-            accentColor = Color(0xFFE11D48),
-            iconKey = "handshake",
-            subcategories = listOf(
-                SubcategoryOption("From Bank / Card", "From Bank / Card", "ব্যাংক / কার্ড থেকে"),
-                SubcategoryOption("From MFS", "From MFS", "MFS থেকে"),
-                SubcategoryOption("Cash Repaid", "Cash Repaid", "নগদ পরিশোধ"),
-                SubcategoryOption("Partial Repaid", "Partial Repaid", "আংশিক পরিশোধ")
+                sub("Car", "গাড়ি"),
+                sub("House", "বাড়ি"),
+                sub("Land", "জমি"),
+                sub("Product", "পণ্য"),
+                sub("Business Loan", "ব্যবসায়িক ঋণ"),
+                sub("Cooperative Loan", "সমবায় ঋণ"),
+                sub("Credit Card Loan", "ক্রেডিট কার্ড ঋণ"),
+                sub("Advance Payment", "অগ্রিম পরিশোধ"),
+                sub("Penalty & Extra Fee", "জরিমানা ও অতিরিক্ত ফি"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.OTHER
         ),
         ManagedCategoryItem(
             id = "exp_other",
             type = TransactionType.EXPENSE,
-            en = "Other Expense",
+            en = "Other Expenses",
             bn = "অন্যান্য খরচ",
             accentColor = SlateOcean,
             iconKey = "other",
             subcategories = listOf(
-                SubcategoryOption("Debt Repayment", "Debt Repayment", "দেনা পরিশোধ"),
-                SubcategoryOption("Miscellaneous", "Miscellaneous", "বিবিধ খরচ")
+                sub("Emergency Expense", "জরুরি খরচ"),
+                sub("Loss or Damage", "ক্ষতি বা লোকসান"),
+                sub("Unexpected Expense", "অপ্রত্যাশিত খরচ"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.OTHER
         ),
 
-        // Income Categories (8)
-        ManagedCategoryItem(
-            id = "inc_salary",
-            type = TransactionType.INCOME,
-            en = "Salary & Allowance",
-            bn = "বেতন ও ভাতা",
-            accentColor = CatIncome,
-            iconKey = "payments",
-            subcategories = listOf(
-                SubcategoryOption("Monthly Salary", "Monthly Salary", "মাসিক বেতন"),
-                SubcategoryOption("Allowance", "Allowance & Overtime", "ভাতা ও ওভারটাইম")
-            ),
-            legacyCategory = ExpenseCategory.SALARY_INCOME
-        ),
-        ManagedCategoryItem(
-            id = "inc_bonus",
-            type = TransactionType.INCOME,
-            en = "Bonus & Incentives",
-            bn = "বোনাস ও ইনসেনটিভ",
-            accentColor = Color(0xFFD97706),
-            iconKey = "gift",
-            subcategories = listOf(
-                SubcategoryOption("Festival Bonus", "Festival Bonus", "উৎসব বোনাস"),
-                SubcategoryOption("Incentive", "Performance Incentive", "ইনসেনটিভ ও কমিশন")
-            ),
-            legacyCategory = ExpenseCategory.SALARY_INCOME
-        ),
-        ManagedCategoryItem(
-            id = InvestmentReturnCodec.INVESTMENT_RETURN_CATEGORY_ID,
-            type = TransactionType.INCOME,
-            en = "Business Profit / Investment Return",
-            bn = "ব্যবসায়িক লাভ / বিনিয়োগ রিটার্ন",
-            accentColor = Color(0xFF10B981),
-            iconKey = "trending_up",
-            subcategories = listOf(
-                SubcategoryOption(
-                    InvestmentReturnCodec.SUBCATEGORY_KEY_MONTHLY,
-                    "Monthly Profit Payout",
-                    "মাসিক লভ্যাংশ"
-                ),
-                SubcategoryOption(
-                    InvestmentReturnCodec.SUBCATEGORY_KEY_QUARTERLY,
-                    "Quarterly Dividend",
-                    "ত্রৈমাসিক রিটার্ন"
-                ),
-                SubcategoryOption(
-                    InvestmentReturnCodec.SUBCATEGORY_KEY_PROFIT_SHARE,
-                    "Business Profit Share",
-                    "ব্যবসায়িক মুনাফা"
-                )
-            ),
-            legacyCategory = ExpenseCategory.SALARY_INCOME
-        ),
-        ManagedCategoryItem(
-            id = "inc_business",
-            type = TransactionType.INCOME,
-            en = "Business & Side Income",
-            bn = "ব্যবসা ও সাইড ইনকাম",
-            accentColor = Color(0xFF0D9488),
-            iconKey = "business",
-            subcategories = listOf(
-                SubcategoryOption("Sales Profit", "Business Profit", "ব্যবসায়িক মুনাফা"),
-                SubcategoryOption("Freelance", "Freelance & Side Gig", "ফ্রিল্যান্সিং ও সাইড ইনকাম")
-            ),
-            legacyCategory = ExpenseCategory.SALARY_INCOME
-        ),
-        ManagedCategoryItem(
-            id = "inc_refund",
-            type = TransactionType.INCOME,
-            en = "Refund & Cashback",
-            bn = "রিফান্ড ও ক্যাশব্যাক",
-            accentColor = Color(0xFF0284C7),
-            iconKey = "trending_up",
-            subcategories = listOf(
-                SubcategoryOption("Refund", "Order Refund", "রিফান্ড"),
-                SubcategoryOption("Cashback", "Cashback & Reward", "ক্যাশব্যাক ও রিওয়ার্ড")
-            ),
-            legacyCategory = ExpenseCategory.SALARY_INCOME
-        ),
-        ManagedCategoryItem(
-            id = LoanCategoryCodec.TAKE_LOAN_CATEGORY_ID,
-            type = TransactionType.INCOME,
-            en = "Take Loan",
-            bn = "ধার গ্রহণ",
-            accentColor = Color(0xFFF59E0B),
-            iconKey = "handshake",
-            subcategories = listOf(
-                SubcategoryOption("Take Loan Bank / Card", "Bank / Card", "ব্যাংক / কার্ড"),
-                SubcategoryOption("Take Loan MFS", "Mobile Banking (MFS)", "মোবাইল ব্যাংকিং (MFS)"),
-                SubcategoryOption("Cash Received", "Cash Received", "নগদ গ্রহণ"),
-                SubcategoryOption("Urgent Need", "Urgent Need", "জরুরি প্রয়োজন")
-            ),
-            legacyCategory = ExpenseCategory.OTHER
-        ),
-        ManagedCategoryItem(
-            id = LoanCategoryCodec.LOAN_RECEIVED_CATEGORY_ID,
-            type = TransactionType.INCOME,
-            en = "Loan Received",
-            bn = "পাওনা ফেরত",
-            accentColor = Color(0xFF16A34A),
-            iconKey = "handshake",
-            subcategories = listOf(
-                SubcategoryOption("To Bank / Card", "To Bank / Card", "ব্যাংক / কার্ডে ফেরত"),
-                SubcategoryOption("To MFS", "To MFS", "MFS-এ ফেরত"),
-                SubcategoryOption("Cash Return", "Cash Return", "নগদ ফেরত"),
-                SubcategoryOption("Partial Return", "Partial Return", "আংশিক ফেরত")
-            ),
-            legacyCategory = ExpenseCategory.OTHER
-        ),
-        ManagedCategoryItem(
-            id = "inc_other",
-            type = TransactionType.INCOME,
-            en = "Other Income",
-            bn = "অন্যান্য আয়",
-            accentColor = Color(0xFF7C3AED),
-            iconKey = "other",
-            subcategories = listOf(
-                SubcategoryOption("Gift Received", "Cash Gift", "নগদ উপহার"),
-                SubcategoryOption("Miscellaneous Income", "Other Income", "বিবিধ আয়")
-            ),
-            legacyCategory = ExpenseCategory.OTHER
-        ),
-
-        // Transfer Categories (3)
+        // ============================================================
+        // TRANSFER CATEGORIES (9) — Exact approved order & source names
+        // ============================================================
         ManagedCategoryItem(
             id = "trf_wallet",
             type = TransactionType.TRANSFER,
-            en = "Wallet Transfer",
-            bn = "ওয়ালেট ট্রান্সফার",
+            en = "Own Account Transfer",
+            bn = "নিজের অ্যাকাউন্ট ট্রান্সফার",
             accentColor = CatTransfer,
             iconKey = "transfer",
             subcategories = listOf(
-                SubcategoryOption("Own Account", "Own Account", "নিজের অ্যাকাউন্ট")
+                sub("Bank to Bank", "ব্যাংক থেকে ব্যাংক"),
+                sub("Bank to Wallet", "ব্যাংক থেকে ওয়ালেট"),
+                sub("Wallet to Bank", "ওয়ালেট থেকে ব্যাংক"),
+                sub("Cash Deposit", "নগদ জমা"),
+                sub("Cash Withdrawal", "নগদ উত্তোলন"),
+                sub("Currency Exchange", "মুদ্রা বিনিময়"),
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.TRANSFER
         ),
         ManagedCategoryItem(
-            id = "trf_bank",
+            id = LoanCategoryCodec.SEND_REMITTANCE_CATEGORY_ID,
             type = TransactionType.TRANSFER,
-            en = "Bank Transfer",
-            bn = "ব্যাংক ট্রান্সফার",
+            en = "Send Remittance",
+            bn = "রেমিট্যান্স পাঠানো",
+            accentColor = Color(0xFF0D9488),
+            iconKey = "currency_exchange",
+            subcategories = listOf(
+                sub("Own Account", "নিজের অ্যাকাউন্ট"),
+                sub("Wife's Account", "স্ত্রীর অ্যাকাউন্ট"),
+                sub("Guardian's Account", "অভিভাবকের অ্যাকাউন্ট"),
+                sub("Send to Relative", "আত্মীয়কে পাঠানো"),
+                sub("Mobile Banking", "মোবাইল ব্যাংকিং"),
+                sub("Cash Pickup", "ক্যাশ পিকআপ"),
+                sub("Transaction Fee", "লেনদেন ফি"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.TRANSFER
+        ),
+        ManagedCategoryItem(
+            id = LoanCategoryCodec.DEBT_RECEIVABLES_CATEGORY_ID,
+            type = TransactionType.TRANSFER,
+            en = "Debt & Receivables",
+            bn = "দেনা ও পাওনা",
+            accentColor = Color(0xFFD97706),
+            iconKey = "handshake",
+            subcategories = listOf(
+                sub("Borrowed", "ধার নেওয়া"),
+                sub("Debt Repaid", "ধার পরিশোধ"),
+                sub("Lent", "ধার দেওয়া"),
+                sub("Loan Returned", "পাওনা ফেরত")
+            ),
+            legacyCategory = ExpenseCategory.TRANSFER
+        ),
+        ManagedCategoryItem(
+            id = LoanCategoryCodec.LOAN_RECEIVED_TRANSFER_CATEGORY_ID,
+            type = TransactionType.TRANSFER,
+            en = "Loan Received",
+            bn = "ঋণ গ্রহণ",
             accentColor = Color(0xFF1D4ED8),
             iconKey = "bank",
             subcategories = listOf(
-                SubcategoryOption("BEFTN / NPSB", "BEFTN / NPSB", "বিইএফটিএন / এনপিএসবি"),
-                SubcategoryOption("Card Payment", "Credit Card Bill", "ক্রেডিট কার্ড বিল")
+                sub("Bank Loan", "ব্যাংক ঋণ"),
+                sub("Cooperative Loan", "সমবায় ঋণ"),
+                sub("Business Loan", "ব্যবসায়িক ঋণ"),
+                sub("Credit Card Loan", "ক্রেডিট কার্ড ঋণ"),
+                sub("Other Loan", "অন্যান্য ঋণ")
             ),
             legacyCategory = ExpenseCategory.TRANSFER
         ),
         ManagedCategoryItem(
-            id = "trf_mfs",
+            id = "trf_savings_investment",
             type = TransactionType.TRANSFER,
-            en = "MFS Cash In / Out",
-            bn = "এমএফএস ক্যাশ ইন/আউট",
-            accentColor = Color(0xFFE11D48),
-            iconKey = "mfs",
+            en = "Savings & Investment",
+            bn = "সঞ্চয় ও বিনিয়োগ",
+            accentColor = Color(0xFF16A34A),
+            iconKey = "savings",
             subcategories = listOf(
-                SubcategoryOption("bKash / Nagad", "bKash / Nagad", "বিকাশ / নগদ"),
-                SubcategoryOption("Agent Cash Out", "Agent Cash Out", "এজেন্ট ক্যাশ আউট")
+                sub("Bank Savings", "ব্যাংক সঞ্চয়"),
+                sub("DPS", "ডিপিএস"),
+                sub("Fixed Deposit", "স্থায়ী আমানত (এফডিআর)"),
+                sub("Shares", "শেয়ার"),
+                sub("Gold", "স্বর্ণ"),
+                sub("Digital Assets", "ডিজিটাল অ্যাসেট"),
+                sub("Business Investment", "ব্যবসায়িক বিনিয়োগ"),
+                sub("Savings Withdrawal", "সঞ্চয় উত্তোলন"),
+                sub("Investment Return", "বিনিয়োগ ফেরত"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.TRANSFER
+        ),
+        ManagedCategoryItem(
+            id = "trf_land_house",
+            type = TransactionType.TRANSFER,
+            en = "Land & House",
+            bn = "জমি ও বাড়ি",
+            accentColor = Color(0xFF4F46E5),
+            iconKey = "home",
+            subcategories = listOf(
+                sub("Land Purchase", "জমি ক্রয়"),
+                sub("Land Registration", "জমি রেজিস্ট্রেশন"),
+                sub("House Construction", "বাড়ি নির্মাণ"),
+                sub("House Renovation", "বাড়ি সংস্কার"),
+                sub("Construction Materials", "নির্মাণ সামগ্রী"),
+                sub("Labour Wages", "শ্রমিক মজুরি"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.TRANSFER
+        ),
+        ManagedCategoryItem(
+            id = "trf_vehicle_purchase_sale",
+            type = TransactionType.TRANSFER,
+            en = "Vehicle Purchase & Sale",
+            bn = "গাড়ি ক্রয় ও বিক্রয়",
+            accentColor = Color(0xFF2563EB),
+            iconKey = "transport",
+            subcategories = listOf(
+                sub("Car Purchase", "গাড়ি ক্রয়"),
+                sub("Motorcycle Purchase", "মোটরসাইকেল ক্রয়"),
+                sub("Vehicle Sale", "গাড়ি বিক্রয়"),
+                sub("Other", "অন্যান্য")
+            ),
+            legacyCategory = ExpenseCategory.TRANSFER
+        ),
+        ManagedCategoryItem(
+            id = "trf_asset_sale",
+            type = TransactionType.TRANSFER,
+            en = "Asset Sale",
+            bn = "সম্পদ বিক্রয়",
+            accentColor = Color(0xFF7C3AED),
+            iconKey = "request_quote",
+            subcategories = listOf(
+                sub("Land Sale", "জমি বিক্রয়"),
+                sub("House Sale", "বাড়ি বিক্রয়"),
+                sub("Gold Sale", "স্বর্ণ বিক্রয়"),
+                sub("Other Asset Sale", "অন্যান্য সম্পদ বিক্রয়")
+            ),
+            legacyCategory = ExpenseCategory.TRANSFER
+        ),
+        ManagedCategoryItem(
+            id = "trf_other",
+            type = TransactionType.TRANSFER,
+            en = "Other Transfer",
+            bn = "অন্যান্য ট্রান্সফার",
+            accentColor = SlateOcean,
+            iconKey = "other",
+            subcategories = listOf(
+                sub("Other", "অন্যান্য")
             ),
             legacyCategory = ExpenseCategory.TRANSFER
         )
     )
+
+    private val byIdMap: Map<String, ManagedCategoryItem> = all.associateBy { it.id }
+
+    fun byId(id: String?): ManagedCategoryItem? = id?.let { byIdMap[it] }
 
     fun defaultsFor(type: TransactionType): List<ManagedCategoryItem> =
         all.filter { it.type == type }
@@ -1118,6 +1592,15 @@ object BuiltInCategoriesCatalog {
                             if (sub.originalLabel.isNotBlank()) {
                                 put("originalLabel", sub.originalLabel)
                             }
+                            if (sub.iconKey.isNotBlank()) {
+                                put("iconKey", sub.iconKey)
+                            }
+                            if (sub.colorArgb != null && sub.colorArgb != 0L) {
+                                put("colorArgb", sub.colorArgb)
+                            }
+                            if (!sub.isActive) {
+                                put("isActive", false)
+                            }
                             if (sub.translations.isNotEmpty()) {
                                 val subTrObj = JSONObject()
                                 sub.translations.forEach { (k, v) ->
@@ -1175,6 +1658,13 @@ object BuiltInCategoriesCatalog {
                                 val enVal = s.optString("en", k)
                                 val bnVal = s.optString("bn", enVal)
                                 val subOrig = s.optString("originalLabel", "")
+                                val subIconKey = s.optString("iconKey", "")
+                                val subColorArgb = if (s.has("colorArgb")) {
+                                    s.optLong("colorArgb", 0L).takeIf { it != 0L }
+                                } else {
+                                    null
+                                }
+                                val subIsActive = s.optBoolean("isActive", true)
                                 val subTranslations = buildMap {
                                     val subTrObj = s.optJSONObject("translations")
                                     if (subTrObj != null) {
@@ -1193,7 +1683,10 @@ object BuiltInCategoriesCatalog {
                                             en = enVal,
                                             bn = bnVal,
                                             originalLabel = subOrig,
-                                            translations = subTranslations
+                                            translations = subTranslations,
+                                            iconKey = subIconKey,
+                                            colorArgb = subColorArgb,
+                                            isActive = subIsActive
                                         )
                                     )
                                 }
@@ -1220,6 +1713,67 @@ object BuiltInCategoriesCatalog {
                 }
             }
         }.getOrDefault(emptyList())
+    }
+
+    /**
+     * Case-insensitive duplicate check for category names within the same [TransactionType].
+     */
+    fun isDuplicateCategoryName(
+        name: String,
+        type: TransactionType,
+        existingCategories: List<ManagedCategoryItem>,
+        language: AppLanguage,
+        excludeCategoryId: String? = null
+    ): Boolean {
+        val candidate = name.trim()
+        if (candidate.isEmpty()) return false
+        val candidateLower = candidate.lowercase(java.util.Locale.ROOT)
+        return existingCategories.any { item ->
+            if (item.type != type) return@any false
+            if (excludeCategoryId != null && item.id == excludeCategoryId) return@any false
+            item.en.trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                item.bn.trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                item.originalLabel.trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                item.label(language).trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                item.translations.values.any { it.trim().lowercase(java.util.Locale.ROOT) == candidateLower } ||
+                com.example.localization.CustomLabelLocalizationEngine.matchesAnyLabel(
+                    query = candidate,
+                    en = item.en,
+                    bn = item.bn,
+                    originalLabel = item.originalLabel,
+                    translations = item.translations
+                )
+        }
+    }
+
+    /**
+     * Case-insensitive duplicate check for subcategory names within a single parent category.
+     */
+    fun isDuplicateSubcategoryName(
+        name: String,
+        subcategories: List<SubcategoryOption>,
+        language: AppLanguage,
+        excludeSubcategoryKey: String? = null
+    ): Boolean {
+        val candidate = name.trim()
+        if (candidate.isEmpty()) return false
+        val candidateLower = candidate.lowercase(java.util.Locale.ROOT)
+        return subcategories.any { sub ->
+            if (excludeSubcategoryKey != null && sub.key == excludeSubcategoryKey) return@any false
+            sub.key.trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                sub.en.trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                sub.bn.trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                sub.originalLabel.trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                sub.label(language).trim().lowercase(java.util.Locale.ROOT) == candidateLower ||
+                sub.translations.values.any { it.trim().lowercase(java.util.Locale.ROOT) == candidateLower } ||
+                com.example.localization.CustomLabelLocalizationEngine.matchesAnyLabel(
+                    query = candidate,
+                    en = sub.en,
+                    bn = sub.bn,
+                    originalLabel = sub.originalLabel,
+                    translations = sub.translations
+                )
+        }
     }
 }
 

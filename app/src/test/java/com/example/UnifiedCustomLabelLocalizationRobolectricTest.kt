@@ -295,12 +295,12 @@ class UnifiedCustomLabelLocalizationRobolectricTest {
         val mealSub = com.example.data.model.BuiltInCategoriesCatalog.all
             .first { it.id == "exp_food_dining" }
             .subcategories
-            .first { it.key == "Snacks" }
-        assertEquals("নাস্তা ও খাবার", mealSub.label(AppLanguage.BN))
-        assertEquals("Meals & Snacks", mealSub.label(AppLanguage.EN))
-        assertEquals("भोजन और नाश्ता", mealSub.label(AppLanguage.HI))
-        assertEquals("وجبات وخفائف", mealSub.label(AppLanguage.AR))
-        assertEquals("کھانا اور ناشتہ", mealSub.label(AppLanguage.UR))
+            .first { it.key == "Restaurant" }
+        assertEquals("রেস্টুরেন্ট", mealSub.label(AppLanguage.BN))
+        assertEquals("Restaurant", mealSub.label(AppLanguage.EN))
+        assertEquals("रेस्तरां / कैफे", mealSub.label(AppLanguage.HI))
+        assertEquals("مطعم / مقهى", mealSub.label(AppLanguage.AR))
+        assertEquals("ریستوراں / کیفے", mealSub.label(AppLanguage.UR))
     }
 
     @Test

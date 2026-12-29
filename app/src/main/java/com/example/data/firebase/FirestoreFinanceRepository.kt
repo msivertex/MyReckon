@@ -535,11 +535,23 @@ object FirestorePayloadMapper {
         val subs = item.subcategories
             .take(50)
             .map { sub ->
-                mapOf<String, Any>(
-                    "key" to sub.key.trim().take(80),
-                    "en" to sub.en.trim().take(120),
-                    "bn" to sub.bn.trim().take(120)
-                )
+                buildMap<String, Any> {
+                    put("key", sub.key.trim().take(80))
+                    put("en", sub.en.trim().take(120))
+                    put("bn", sub.bn.trim().take(120))
+                    if (sub.originalLabel.isNotBlank()) {
+                        put("originalLabel", sub.originalLabel.trim().take(120))
+                    }
+                    if (sub.iconKey.isNotBlank()) {
+                        put("iconKey", sub.iconKey.trim().take(40))
+                    }
+                    if (sub.colorArgb != null && sub.colorArgb != 0L) {
+                        put("colorArgb", sub.colorArgb and 0xFFFFFFFFL)
+                    }
+                    if (!sub.isActive) {
+                        put("active", false)
+                    }
+                }
             }
         return mapOf<String, Any?>(
             "categoryId" to item.id.trim().ifBlank { "custom_cat" }.take(80),
@@ -798,11 +810,19 @@ object FirestorePayloadMapper {
             val key = (map["key"] as? String)?.trim().orEmpty()
             val en = (map["en"] as? String)?.trim().orEmpty()
             val bn = (map["bn"] as? String)?.trim().orEmpty()
+            val orig = (map["originalLabel"] as? String)?.trim().orEmpty()
+            val iconKey = (map["iconKey"] as? String)?.trim().orEmpty()
+            val colorArgb = (map["colorArgb"] as? Number)?.toLong()?.takeIf { it != 0L }
+            val isActive = (map["active"] as? Boolean) ?: (map["isActive"] as? Boolean) ?: true
             if (key.isBlank() && en.isBlank() && bn.isBlank()) null
             else SubcategoryOption(
                 key = key.ifBlank { en.ifBlank { bn } },
                 en = en.ifBlank { bn.ifBlank { key } },
-                bn = bn.ifBlank { en.ifBlank { key } }
+                bn = bn.ifBlank { en.ifBlank { key } },
+                originalLabel = orig,
+                iconKey = iconKey,
+                colorArgb = colorArgb,
+                isActive = isActive
             )
         }
         return ManagedCategoryItem(
@@ -956,6 +976,14 @@ object FirestorePayloadMapper {
         val restoredAvatarUrl = resolveRestoredAvatarUrl(cloudProfile, context)
         val restoredTranslations = cloudProfile?.customLabelTranslationsJson?.takeIf { it.isNotBlank() }
 
+        val migratedCloudCategories = com.example.data.model.CategorySystemMigrator.migrateCategoryPrefs(
+            overrides = restoredCategories,
+            deletedIds = cloudProfile?.deletedCategoryIds?.toSet().orEmpty(),
+            expenseOrder = cloudProfile?.categoryOrderExpense.orEmpty(),
+            incomeOrder = cloudProfile?.categoryOrderIncome.orEmpty(),
+            transferOrder = cloudProfile?.categoryOrderTransfer.orEmpty()
+        )
+
         prefsRepo.applyCloudProfileCustomizations(
             displayName = cloudProfile?.displayName?.ifBlank { fallbackDisplayName },
             userCountryCode = cloudProfile?.userCountryCode?.takeIf { it.isNotBlank() },
@@ -964,12 +992,12 @@ object FirestorePayloadMapper {
             monthlyBudget = cloudProfile?.monthlyBudget,
             monthlyBudgetsByCurrency = currencyBudgets.takeIf { it.isNotEmpty() },
             accountOrder = resolvedAccountOrder,
-            categoryOrderExpense = cloudProfile?.categoryOrderExpense,
-            categoryOrderIncome = cloudProfile?.categoryOrderIncome,
-            categoryOrderTransfer = cloudProfile?.categoryOrderTransfer,
+            categoryOrderExpense = cloudProfile?.categoryOrderExpense?.let { migratedCloudCategories.categoryOrderExpense },
+            categoryOrderIncome = cloudProfile?.categoryOrderIncome?.let { migratedCloudCategories.categoryOrderIncome },
+            categoryOrderTransfer = cloudProfile?.categoryOrderTransfer?.let { migratedCloudCategories.categoryOrderTransfer },
             categorySortMode = parsedSortMode,
-            managedCategoryOverrides = if (cloudCategories.isNotEmpty()) restoredCategories else null,
-            deletedCategoryIds = cloudProfile?.deletedCategoryIds?.toSet(),
+            managedCategoryOverrides = if (cloudCategories.isNotEmpty()) migratedCloudCategories.managedCategoryOverrides else null,
+            deletedCategoryIds = cloudProfile?.deletedCategoryIds?.let { migratedCloudCategories.deletedCategoryIds },
             homeSectionOrder = parsedHomeOrder,
             hiddenHomeSections = parsedHiddenHome,
             homeLayoutStyle = parsedHomeStyle,

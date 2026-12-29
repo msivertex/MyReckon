@@ -266,7 +266,7 @@ object NotificationBatch1Triggers {
         val currentYear = nowCal.get(Calendar.YEAR)
 
         val monthExpenses = transactions.filter { tx ->
-            if (tx.type != TransactionType.EXPENSE) return@filter false
+            if (!LoanCategoryCodec.countsAsOrdinaryExpense(tx, prefs, loans)) return@filter false
             val txCal = Calendar.getInstance(timeZone).apply { timeInMillis = tx.timestamp }
             txCal.get(Calendar.MONTH) == currentMonth && txCal.get(Calendar.YEAR) == currentYear
         }
